@@ -44,6 +44,10 @@ if (isApkBuildTask && !skipBump) {
     println(">> [APK Release Manager] Auto-incremented version to $resolvedVersionName (versionCode $resolvedVersionCode)")
 }
 
+// CI (release-apk.yml) passes VERSION_CODE / VERSION_NAME; local builds bump version.properties.
+System.getenv("VERSION_CODE")?.toIntOrNull()?.let { resolvedVersionCode = it }
+System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }?.let { resolvedVersionName = it }
+
 android {
     namespace = "com.braine.app"
     compileSdk = 35
