@@ -59,8 +59,8 @@ Android app ──► local storage on the device
 ## Build and install
 
 ```bash
-git clone https://github.com/YOURNAME/braine.git
-cd braine
+git clone https://github.com/muthhukumar/braine-oss.git
+cd braine-oss
 
 # Optional but recommended: give your build its own identity.
 # Edit app/build.gradle.kts and change:
