@@ -9,6 +9,7 @@ enum class Skill(val label: String, val color: Color) {
     VISUAL("Visual Memory", BrainColors.Sky),
     ATTENTION("Attention", BrainColors.Amber),
     PROCESSING("Processing", BrainColors.Rose),
+    LOGIC("Logic", BrainColors.Lime),
 }
 
 enum class GameId(
@@ -71,6 +72,48 @@ enum class GameId(
         "Classic card-matching memory",
         "Flip two cards at a time to find matching pairs. Finish within the allowed misses. More pairs every level.",
         Skill.VISUAL, "🃏",
+    ),
+    BLIND_PATH(
+        "Blind Path",
+        "Walk the grid in your head",
+        "Note the glowing start square. Arrows appear one at a time: move in your head without touching anything, then tap the square you'd end up on. Later the start square hides once the arrows begin.",
+        Skill.WORKING_MEMORY, "🧭",
+    ),
+    TALLY(
+        "Tally",
+        "Keep several counts at once",
+        "Shapes appear one at a time. Keep a running count of every kind, because you'll only be asked about one of them at the end. From level 4 some shapes leave again (−).",
+        Skill.WORKING_MEMORY, "🧮",
+    ),
+    CODE_BREAKER(
+        "Code Breaker",
+        "Crack the secret colour code",
+        "Guess the hidden colours. ● means a right colour in the right spot, ○ a right colour in the wrong spot. From level 5 older guesses get covered, so you have to remember their clues.",
+        Skill.WORKING_MEMORY, "🔐",
+    ),
+    QUEENS(
+        "Queens",
+        "One crown per row, column and colour",
+        "Place one 👑 in every row, every column and every colour region. Queens can't touch, not even diagonally. Tap once for ✕ (a note to yourself), twice for a queen, again to clear.",
+        Skill.LOGIC, "👑",
+    ),
+    TANGO(
+        "Tango",
+        "Balance the suns and moons",
+        "Fill every cell with ☀️ or 🌙. No more than two of the same side by side, and each row and column has as many suns as moons. = means the two cells match, × means they're opposite.",
+        Skill.LOGIC, "☀️",
+    ),
+    ZIP(
+        "Zip",
+        "One line through every cell",
+        "Drag from 1 to draw a single line that passes the numbers in order and fills every cell. It can't cross the amber walls. Drag back over the line to undo.",
+        Skill.LOGIC, "➰",
+    ),
+    MINI_SUDOKU(
+        "Mini Sudoku",
+        "Sudoku, bite-sized",
+        "Fill the grid so every row, column and box has each number exactly once. Starts at 4×4, then 6×6 with fewer clues as you level up.",
+        Skill.LOGIC, "🧩",
     ),
 }
 

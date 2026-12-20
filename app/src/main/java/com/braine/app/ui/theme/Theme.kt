@@ -9,13 +9,16 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** Brain colours, drawn from the Sefira palette the app was extracted from. */
 object BrainColors {
-    val Bg = Color(0xFF0E1016)
-    val Surface = Color(0xFF171A24)
-    val SurfaceHigh = Color(0xFF212636)
-    val Outline = Color(0xFF2E3448)
-    val Text = Color(0xFFE9ECF5)
-    val TextDim = Color(0xFF9AA1B8)
+    val Bg = Color(0xFF0D0E14)
+    val Surface = Color(0xFF161821)
+    val SurfaceHigh = Color(0xFF20232F)
+    val SurfaceHighest = Color(0xFF2A2E3C)
+    val Outline = Color(0xFF2F3345)
+    val OutlineStrong = Color(0xFF454A60)
+    val Text = Color(0xFFECEDF4)
+    val TextDim = Color(0xFFA2A6BB)
 
     val Violet = Color(0xFF8B7CFF)
     val Teal = Color(0xFF4DD7C0)
@@ -23,8 +26,9 @@ object BrainColors {
     val Amber = Color(0xFFFFB84D)
     val Rose = Color(0xFFFF6B8B)
     val Green = Color(0xFF5BE38A)
-    val Red = Color(0xFFFF5C5C)
+    val Red = Color(0xFFFF5C6C)
     val Flame = Color(0xFFFF8A3D)
+    val Lime = Color(0xFFB5E550)
 }
 
 private val scheme = darkColorScheme(
@@ -41,8 +45,9 @@ private val scheme = darkColorScheme(
     onSurfaceVariant = BrainColors.TextDim,
     surfaceContainer = BrainColors.Surface,
     surfaceContainerHigh = BrainColors.SurfaceHigh,
-    surfaceContainerHighest = BrainColors.SurfaceHigh,
+    surfaceContainerHighest = BrainColors.SurfaceHighest,
     outline = BrainColors.Outline,
+    outlineVariant = BrainColors.OutlineStrong,
     error = BrainColors.Red,
 )
 

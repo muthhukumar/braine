@@ -41,15 +41,15 @@ fun PatternGame(session: GameSession) {
         picked = emptySet()
         wrongTile = null
         phase = PatPhase.READY
-        delay(600)
+        session.delayPlay(600)
         phase = PatPhase.SHOW
-        delay(session.t(900L + count * 110L))
+        session.delayPlay(session.t(900L + count * 110L))
         phase = PatPhase.RECALL
     }
 
     LaunchedEffect(phase) {
         if (phase == PatPhase.DONE && !session.isOver) {
-            delay(if (wrongTile == null) 700 else 1700)
+            session.delayPlay(if (wrongTile == null) 700 else 1700)
             round++
         }
     }

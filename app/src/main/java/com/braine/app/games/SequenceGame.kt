@@ -48,20 +48,20 @@ fun SequenceGame(session: GameSession) {
         progress = 0
         wrongTile = null
         phase = SeqPhase.WATCH
-        delay(800)
+        session.delayPlay(800)
         val on = session.t((650 - level * 12L).coerceAtLeast(380))
         for (tile in sequence) {
             lit = tile
-            delay(on)
+            session.delayPlay(on)
             lit = null
-            delay(session.t(220))
+            session.delayPlay(session.t(220))
         }
         phase = SeqPhase.REPEAT
     }
 
     LaunchedEffect(phase) {
         if (phase == SeqPhase.DONE && !session.isOver) {
-            delay(if (wrongTile == null) 600 else 1500)
+            session.delayPlay(if (wrongTile == null) 600 else 1500)
             round++
         }
     }
@@ -111,7 +111,7 @@ fun SequenceGame(session: GameSession) {
         }
         LaunchedEffect(lit, phase) {
             if (phase != SeqPhase.WATCH && lit != null) {
-                delay(180)
+                session.delayPlay(180)
                 lit = null
             }
         }

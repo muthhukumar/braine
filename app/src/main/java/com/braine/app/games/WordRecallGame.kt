@@ -57,15 +57,15 @@ fun WordRecallGame(session: GameSession) {
         options = (words + distractors).shuffled()
         selected = emptySet()
         phase = WrPhase.READY
-        delay(700)
+        session.delayPlay(700)
         phase = WrPhase.SHOW
         val on = session.t((1300 - level * 25L).coerceAtLeast(800))
         for ((i, w) in words.withIndex()) {
             index = i
             current = w
-            delay(on)
+            session.delayPlay(on)
             current = null
-            delay(session.t(200))
+            session.delayPlay(session.t(200))
         }
         phase = WrPhase.PICK
     }
@@ -81,7 +81,7 @@ fun WordRecallGame(session: GameSession) {
 
     LaunchedEffect(phase) {
         if (phase == WrPhase.REVIEW && !session.isOver) {
-            delay(if (passed) 1200 else 2800)
+            session.delayPlay(if (passed) 1200 else 2800)
             round++
         }
     }

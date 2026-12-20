@@ -88,7 +88,7 @@ fun StroopGame(session: GameSession) {
 
     LaunchedEffect(result) {
         if (result != null && !session.isOver) {
-            delay(if (result == true) 250 else 900)
+            session.delayPlay(if (result == true) 250 else 900)
             round++
         }
     }

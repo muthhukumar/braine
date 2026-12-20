@@ -46,16 +46,16 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
         digits = generateDigits(length)
         input = ""
         phase = Phase.READY
-        delay(700)
+        session.delayPlay(700)
         phase = Phase.SHOW
         // Speed up slightly at higher levels so it keeps getting harder beyond length alone.
         val onMs = session.t((950 - session.level * 15L).coerceAtLeast(650))
         for ((i, d) in digits.withIndex()) {
             shownIndex = i
             showing = d
-            delay(onMs)
+            session.delayPlay(onMs)
             showing = null
-            delay(session.t(250))
+            session.delayPlay(session.t(250))
         }
         phase = Phase.INPUT
     }
@@ -68,7 +68,7 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
 
     LaunchedEffect(phase) {
         if (phase == Phase.REVIEW && !session.isOver) {
-            delay(if (input == expected.joinToString("")) 700 else 1800)
+            session.delayPlay(if (input == expected.joinToString("")) 700 else 1800)
             round++
         }
     }

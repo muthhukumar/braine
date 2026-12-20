@@ -15,7 +15,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.braine.app.data.Difficulty
 import com.braine.app.data.GameId
+import com.braine.app.games.BlindPathGame
+import com.braine.app.games.CodeBreakerGame
 import com.braine.app.games.DigitSpanGame
+import com.braine.app.games.MiniSudokuGame
+import com.braine.app.games.QueensGame
+import com.braine.app.games.TallyGame
+import com.braine.app.games.TangoGame
+import com.braine.app.games.ZipGame
 import com.braine.app.games.Feedback
 import com.braine.app.games.GameFrame
 import com.braine.app.games.GameSession
@@ -51,6 +58,8 @@ fun PlayScreen(
 
     LaunchedEffect(session.isOver) {
         if (session.isOver) {
+            // Never leave for the result screen behind an open quit dialog.
+            session.waitWhilePaused()
             delay(1200)
             val acc = if (session.attempts == 0) 0f else session.correctCount.toFloat() / session.attempts
             finish(session.score, session.highestLevel, acc)
@@ -70,6 +79,13 @@ fun PlayScreen(
             GameId.MENTAL_MATH -> MentalMathGame(session)
             GameId.STROOP -> StroopGame(session)
             GameId.PAIRS -> PairsGame(session)
+            GameId.BLIND_PATH -> BlindPathGame(session)
+            GameId.TALLY -> TallyGame(session)
+            GameId.CODE_BREAKER -> CodeBreakerGame(session)
+            GameId.QUEENS -> QueensGame(session)
+            GameId.TANGO -> TangoGame(session)
+            GameId.ZIP -> ZipGame(session)
+            GameId.MINI_SUDOKU -> MiniSudokuGame(session)
         }
     }
 

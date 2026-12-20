@@ -65,7 +65,7 @@ fun MentalMathGame(session: GameSession) {
 
     LaunchedEffect(result) {
         if (result != null && !session.isOver) {
-            delay(if (result == true) 450 else 1500)
+            session.delayPlay(if (result == true) 450 else 1500)
             round++
         }
     }

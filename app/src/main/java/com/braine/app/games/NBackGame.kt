@@ -66,20 +66,21 @@ fun NBackGame(session: GameSession) {
         hits = 0; misses = 0; falseAlarms = 0
         trial = -1
         phase = NbPhase.INTRO
-        delay(2400)
+        session.delayPlay(2400)
         phase = NbPhase.RUN
         for (i in 0 until total) {
-            while (session.paused) delay(100)
+            session.waitWhilePaused()
             trial = i
             buttonState = BtnState.IDLE
             lit = positions[i]
-            delay(minOf(600, interval / 2))
+            session.delayPlay(minOf(600, interval / 2))
             lit = null
-            delay(interval - minOf(600, interval / 2))
+            session.delayPlay(interval - minOf(600, interval / 2))
             if (isTarget(i) && i !in responded) {
                 misses++
+                responded = responded + i
                 buttonState = BtnState.MISSED
-                delay(150)
+                session.delayPlay(150)
             }
         }
         val errors = misses + falseAlarms
@@ -87,7 +88,7 @@ fun NBackGame(session: GameSession) {
         phase = NbPhase.SUMMARY
         if (passed) session.success(points = 10 + hits * 2) else session.fail()
         if (!session.isOver) {
-            delay(2600)
+            session.delayPlay(2600)
             round++
         }
     }

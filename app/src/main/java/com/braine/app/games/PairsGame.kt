@@ -59,13 +59,13 @@ fun PairsGame(session: GameSession) {
         budget = maxOf(2, pairs - level / 3)
         done = null
         preview = true
-        delay(session.t(900L + pairs * 300L))
+        session.delayPlay(session.t(900L + pairs * 300L))
         preview = false
     }
 
     LaunchedEffect(done) {
         if (done != null && !session.isOver) {
-            delay(if (done == true) 800 else 1800)
+            session.delayPlay(if (done == true) 800 else 1800)
             round++
         }
     }
@@ -116,7 +116,7 @@ fun PairsGame(session: GameSession) {
                                         busy = true
                                         misses++
                                         scope.launch {
-                                            delay(650)
+                                            session.delayPlay(650)
                                             open = emptyList()
                                             busy = false
                                             if (misses > budget && done == null) {

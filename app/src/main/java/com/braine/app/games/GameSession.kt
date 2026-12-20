@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.braine.app.data.Difficulty
 import com.braine.app.data.GameId
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 enum class Feedback { CORRECT, WRONG, LEVEL_UP }
@@ -79,6 +80,25 @@ class GameSession(
 
     fun quit() {
         isOver = true
+    }
+
+    /** Waits while the quit dialog is open, so nothing advances behind it. */
+    suspend fun waitWhilePaused() {
+        while (paused) delay(50)
+    }
+
+    /** A delay whose clock stops while [paused]; keeps timed rounds fair when the quit dialog is open. */
+    suspend fun delayPlay(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            if (paused) {
+                delay(50)
+                continue
+            }
+            val step = minOf(left, 50L)
+            delay(step)
+            if (!paused) left -= step
+        }
     }
 
     private fun emit(f: Feedback) {
