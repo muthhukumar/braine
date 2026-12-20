@@ -1,30 +1,32 @@
 package com.braine.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.braine.app.data.BrainState
 import com.braine.app.data.GameId
-import com.braine.app.games.BigButton
-import com.braine.app.ui.theme.BrainColors
+import com.braine.app.data.color
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveBadge
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonKind
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveCard
+import com.muthukumar.weave.components.WeaveScaffold
+import com.muthukumar.weave.components.WeaveStat
+import com.muthukumar.weave.components.WeaveStatRow
+import com.muthukumar.weave.components.WeaveText
+import com.muthukumar.weave.components.WeaveTone
 import java.time.LocalDate
 
 @Composable
@@ -40,66 +42,98 @@ fun ResultScreen(
 ) {
     val todayCount = state.sessionsOn(LocalDate.now().toEpochDay()).size
     val goal = state.settings.dailyGoal
+    val goalReached = todayCount >= goal
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.weight(1f))
-        EmojiBadge(game.emoji, game.skill.color, size = 72.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("${game.title} complete", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(20.dp))
-        if (newBest) {
-            Text(
-                "★ NEW BEST",
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(BrainColors.Amber.copy(alpha = 0.2f))
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                color = BrainColors.Amber,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(8.dp))
+    WeaveScaffold {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = Weave.space.screenGutter,
+                end = Weave.space.screenGutter,
+                top = Weave.space.space4,
+                bottom = Weave.space.space6,
+            ),
+            verticalArrangement = Arrangement.spacedBy(Weave.space.space3, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            item {
+                WeaveCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmojiTile(
+                            game.emoji,
+                            game.skill.color(),
+                            size = Weave.space.space18 + Weave.space.space4,
+                            style = Weave.type.headline,
+                        )
+                        Spacer(Modifier.height(Weave.space.space3))
+                        WeaveText(
+                            "${game.title} complete",
+                            style = Weave.type.title,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (newBest) {
+                            Spacer(Modifier.height(Weave.space.space2))
+                            WeaveBadge("★ NEW BEST", tone = WeaveTone.Accent, solid = true)
+                        }
+                        Spacer(Modifier.height(Weave.space.space2))
+                        WeaveText(
+                            "$score",
+                            style = Weave.type.numeral,
+                            color = if (newBest) Weave.colors.accentText else Weave.colors.text,
+                        )
+                        WeaveText("points", style = Weave.type.callout, color = Weave.colors.textSecondary)
+                    }
+                }
+            }
+            item {
+                WeaveStatRow(
+                    listOf(
+                        WeaveStat("Level reached", "$level"),
+                        WeaveStat("Accuracy", "${(accuracy * 100).toInt()}%"),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    WeaveText(
+                        if (goalReached && todayCount > goal) "Daily goal complete — $todayCount games today!"
+                        else if (goalReached) "Daily goal complete ($todayCount/$goal) — nice!"
+                        else "Daily goal: $todayCount/$goal games",
+                        style = Weave.type.callout,
+                        color = if (goalReached) Weave.colors.successText else Weave.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(Weave.space.space1))
+                    WeaveText(
+                        "🔥 ${state.currentStreak}-day streak",
+                        style = Weave.type.callout,
+                        color = Weave.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            item {
+                WeaveButton(
+                    text = "Play again",
+                    onClick = onPlayAgain,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Weave.space.space2),
+                    size = WeaveButtonSize.Large,
+                    fullWidth = true,
+                )
+            }
+            item {
+                WeaveButton(
+                    text = "Back to home",
+                    onClick = onHome,
+                    modifier = Modifier.fillMaxWidth(),
+                    kind = WeaveButtonKind.Secondary,
+                    size = WeaveButtonSize.Large,
+                    fullWidth = true,
+                )
+            }
         }
-        Text("$score", fontSize = 72.sp, fontWeight = FontWeight.Black, color = BrainColors.Amber)
-        Text("points", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(24.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ResultTile("Level reached", "$level", Modifier.weight(1f))
-            ResultTile("Accuracy", "${(accuracy * 100).toInt()}%", Modifier.weight(1f))
-            ResultTile("Streak", "🔥 ${state.currentStreak}", Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            if (todayCount >= goal) "Daily goal complete ($todayCount/$goal) — nice!"
-            else "Daily goal: $todayCount/$goal games",
-            color = if (todayCount >= goal) BrainColors.Green else MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.weight(1f))
-        BigButton("Play again", onClick = onPlayAgain)
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onHome,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-        ) { Text("Back to home") }
-    }
-}
-
-@Composable
-private fun ResultTile(label: String, value: String, modifier: Modifier) {
-    Panel(modifier, padding = 12.dp) {
-        Text(value, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
     }
 }

@@ -1,8 +1,5 @@
 package com.braine.app.games
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,14 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveStat
+import com.muthukumar.weave.components.WeaveStatRow
+import com.muthukumar.weave.components.WeaveText
 import kotlin.random.Random
 
 /**
@@ -47,7 +40,6 @@ fun NBackGame(session: GameSession) {
     var trial by remember { mutableIntStateOf(-1) }
     var lit by remember { mutableStateOf<Int?>(null) }
     var responded by remember { mutableStateOf(setOf<Int>()) }
-    var buttonState by remember { mutableStateOf(BtnState.IDLE) }
     var hits by remember { mutableIntStateOf(0) }
     var misses by remember { mutableIntStateOf(0) }
     var falseAlarms by remember { mutableIntStateOf(0) }
@@ -71,7 +63,6 @@ fun NBackGame(session: GameSession) {
         for (i in 0 until total) {
             session.waitWhilePaused()
             trial = i
-            buttonState = BtnState.IDLE
             lit = positions[i]
             session.delayPlay(minOf(600, interval / 2))
             lit = null
@@ -79,7 +70,6 @@ fun NBackGame(session: GameSession) {
             if (isTarget(i) && i !in responded) {
                 misses++
                 responded = responded + i
-                buttonState = BtnState.MISSED
                 session.delayPlay(150)
             }
         }
@@ -97,13 +87,14 @@ fun NBackGame(session: GameSession) {
         when (phase) {
             NbPhase.INTRO -> {
                 Spacer(Modifier.weight(1f))
-                Text("$n-BACK", fontSize = 56.sp, fontWeight = FontWeight.Bold, color = BrainColors.Violet)
-                Spacer(Modifier.height(12.dp))
-                Text(
+                WeaveText("$n-BACK", style = Weave.type.numeral, color = Weave.colors.accentText)
+                Spacer(Modifier.height(Weave.space.space3))
+                WeaveText(
                     if (n == 1) "Tap MATCH when the square is in the\nSAME spot as the one just before it."
                     else "Tap MATCH when the square is in the\nsame spot as $n steps ago.",
+                    style = Weave.type.body,
+                    color = Weave.colors.textSecondary,
                     textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
             }
@@ -112,9 +103,9 @@ fun NBackGame(session: GameSession) {
                     if (phase == NbPhase.RUN) "$n-back · ${trial + 1}/${positions.size}"
                     else if (passed) "Block passed!" else "Too many errors — try again",
                     color = when {
-                        phase == NbPhase.SUMMARY && passed -> BrainColors.Green
-                        phase == NbPhase.SUMMARY -> BrainColors.Red
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        phase == NbPhase.SUMMARY && passed -> Weave.colors.successText
+                        phase == NbPhase.SUMMARY -> Weave.colors.dangerText
+                        else -> Weave.colors.textSecondary
                     },
                 )
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -126,66 +117,40 @@ fun NBackGame(session: GameSession) {
                             stateOf = { if (it == lit) TileState.LIT else TileState.IDLE },
                         )
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Stat("Hits", hits, BrainColors.Green, Modifier.weight(1f))
-                            Stat("Missed", misses, BrainColors.Amber, Modifier.weight(1f))
-                            Stat("False taps", falseAlarms, BrainColors.Red, Modifier.weight(1f))
-                        }
+                        WeaveStatRow(
+                            listOf(
+                                WeaveStat("Hits", "$hits"),
+                                WeaveStat("Missed", "$misses"),
+                                WeaveStat("False taps", "$falseAlarms"),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
         }
-        val btnColor by animateColorAsState(
-            when (buttonState) {
-                BtnState.IDLE -> BrainColors.Violet
-                BtnState.HIT -> BrainColors.Green
-                BtnState.FALSE -> BrainColors.Red
-                BtnState.MISSED -> BrainColors.Amber
-            }, label = "btn",
-        )
-        Box(
-            Modifier
+        val active = phase == NbPhase.RUN
+        WeaveButton(
+            text = "MATCH",
+            onClick = {
+                responded = responded + trial
+                if (isTarget(trial)) {
+                    hits++
+                } else {
+                    falseAlarms++
+                }
+            },
+            modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 24.dp)
-                .height(88.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(if (phase == NbPhase.RUN) btnColor else BrainColors.SurfaceHigh)
-                .clickable(enabled = phase == NbPhase.RUN && trial >= 0 && trial !in responded) {
-                    responded = responded + trial
-                    if (isTarget(trial)) {
-                        hits++; buttonState = BtnState.HIT
-                    } else {
-                        falseAlarms++; buttonState = BtnState.FALSE
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                "MATCH",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (phase == NbPhase.RUN) Color(0xFF0E1016) else BrainColors.TextDim,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: Int, color: Color, modifier: Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(BrainColors.Surface)
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("$value", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = color)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                .padding(vertical = Weave.space.space6),
+            enabled = active && trial >= 0 && trial !in responded,
+            size = WeaveButtonSize.Large,
+            fullWidth = true,
+        )
     }
 }
 
 private enum class NbPhase { INTRO, RUN, SUMMARY }
-private enum class BtnState { IDLE, HIT, FALSE, MISSED }
 
 /** ~30% targets; non-targets are forced to differ from the n-back position. */
 private fun buildSequence(total: Int, n: Int): List<Int> {

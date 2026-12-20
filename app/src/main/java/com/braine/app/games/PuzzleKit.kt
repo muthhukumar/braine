@@ -9,10 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,12 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
-import com.braine.app.ui.theme.BrainColors
+import androidx.compose.ui.platform.LocalDensity
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonKind
+import com.muthukumar.weave.components.WeaveSpinner
+import com.muthukumar.weave.components.WeaveText
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** What a puzzle board is told about the round it's showing. */
@@ -58,6 +55,7 @@ fun <P : Any> PuzzleGame(
     var round by remember { mutableIntStateOf(0) }
     var clears by remember { mutableIntStateOf(0) }
     var solvedIn by remember { mutableStateOf<Int?>(null) }
+    var pendingPoints by remember { mutableIntStateOf(0) }
     var revealed by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
 
@@ -81,6 +79,10 @@ fun <P : Any> PuzzleGame(
     LaunchedEffect(solvedIn, revealed) {
         if ((solvedIn != null || revealed) && !session.isOver) {
             session.delayPlay(if (revealed) 2600 else 1400)
+            if (solvedIn != null && !session.isOver) {
+                // Award the solve as the next level opens, so the HUD does not show the new level over the old board.
+                session.success(points = pendingPoints)
+            }
             clears = 0
             round++
         }
@@ -96,21 +98,20 @@ fun <P : Any> PuzzleGame(
                 else -> hint
             },
             color = when {
-                solvedIn != null -> BrainColors.Green
-                revealed -> BrainColors.Red
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                solvedIn != null -> Weave.colors.successText
+                revealed -> Weave.colors.dangerText
+                else -> Weave.colors.textSecondary
             },
         )
-        Text(
+        WeaveText(
             clock(seconds),
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (p != null && seconds > targetSeconds(p)) BrainColors.Amber else BrainColors.TextDim,
+            style = Weave.type.mono,
+            color = if (p != null && seconds > targetSeconds(p)) Weave.colors.warningText else Weave.colors.textSecondary,
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Weave.space.space3))
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (p == null) {
-                CircularProgressIndicator(color = BrainColors.Violet)
+                WeaveSpinner(color = Weave.colors.accent, size = Weave.space.space8)
             } else key(round, clears, p) {
                 board(
                     p,
@@ -121,38 +122,58 @@ fun <P : Any> PuzzleGame(
                             if (solvedIn == null && !revealed) {
                                 solvedIn = seconds
                                 val target = session.t(targetSeconds(p) * 1000L) / 1000f
-                                val points = (30 - 20 * seconds / target).toInt().coerceIn(10, 30)
-                                session.success(points = points)
+                                pendingPoints = (30 - 20 * seconds / target).toInt().coerceIn(10, 30)
                             }
                         },
                     ),
                 )
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val active = p != null && solvedIn == null && !revealed
-            OutlinedButton(onClick = { clears++ }, enabled = active, modifier = Modifier.weight(1f)) { Text("Clear") }
-            OutlinedButton(
-                onClick = {
-                    revealed = true
-                    session.fail()
-                },
-                enabled = active,
-                modifier = Modifier.weight(1f),
-            ) { Text("Give up  (−1 ♥)", color = if (active) BrainColors.Rose else Color.Unspecified) }
+        val active = p != null && solvedIn == null && !revealed
+        val giveUp = {
+            revealed = true
+            session.fail()
+        }
+        if (LocalDensity.current.fontScale >= 1.5f) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = Weave.space.space4),
+                verticalArrangement = Arrangement.spacedBy(Weave.space.space2),
+            ) {
+                ClearButton(active, { clears++ }, Modifier.fillMaxWidth())
+                GiveUpButton(active, giveUp, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = Weave.space.space4),
+                horizontalArrangement = Arrangement.spacedBy(Weave.space.space3),
+            ) {
+                ClearButton(active, { clears++ }, Modifier.weight(1f))
+                GiveUpButton(active, giveUp, Modifier.weight(1f))
+            }
         }
     }
 }
 
+@Composable
+private fun ClearButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    WeaveButton(
+        text = "Clear",
+        onClick = onClick,
+        modifier = modifier,
+        kind = WeaveButtonKind.Secondary,
+        enabled = enabled,
+    )
+}
+
+@Composable
+private fun GiveUpButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    WeaveButton(
+        text = "Give up (−1 ♥)",
+        onClick = onClick,
+        modifier = modifier,
+        kind = WeaveButtonKind.Secondary,
+        enabled = enabled,
+    )
+}
+
 private fun clock(s: Int) = "%d:%02d".format(s / 60, s % 60)
-
-/** Soft region colours for Queens, readable with dark text and distinct from each other. */
-val RegionColors = listOf(
-    Color(0xFFB9A7F5), Color(0xFFFFCC8A), Color(0xFF95C8F7), Color(0xFFA8DDB0), Color(0xFFF2A3A3),
-    Color(0xFFE3EB9E), Color(0xFF8ED5CB), Color(0xFFF6BFD6), Color(0xFFC9B8AE),
-)
-
-val InkOnLight = Color(0xFF15161D)

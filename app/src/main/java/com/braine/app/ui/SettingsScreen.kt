@@ -1,7 +1,6 @@
 package com.braine.app.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,13 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,9 +15,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.braine.app.data.Settings
-import com.braine.app.ui.theme.BrainColors
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveDialog
+import com.muthukumar.weave.components.WeaveFootnote
+import com.muthukumar.weave.components.WeaveGroup
+import com.muthukumar.weave.components.WeaveIconTile
+import com.muthukumar.weave.components.WeaveListRow
+import com.muthukumar.weave.components.WeaveSectionHeader
+import com.muthukumar.weave.components.WeaveSlider
+import com.muthukumar.weave.components.WeaveStepper
+import com.muthukumar.weave.components.WeaveSwitch
 
 @Composable
 fun SettingsScreen(
@@ -41,85 +41,106 @@ fun SettingsScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = Weave.space.screenGutter)
+            .padding(top = Weave.space.space2, bottom = Weave.space.space6),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
-        SectionTitle("Training")
-        Panel(Modifier.fillMaxWidth()) {
-            Text("Daily goal: ${settings.dailyGoal} games", style = MaterialTheme.typography.titleMedium)
-            Slider(
-                value = settings.dailyGoal.toFloat(),
-                onValueChange = { v -> onChange { it.copy(dailyGoal = v.toInt()) } },
-                valueRange = 1f..8f,
-                steps = 6,
-            )
-            HorizontalDivider(color = BrainColors.Outline)
-            ToggleRow("Vibration feedback", "Buzz on right and wrong answers", settings.haptics) { v ->
-                onChange { it.copy(haptics = v) }
+        WeaveSectionHeader("Training", topSpace = Weave.space.space0)
+        WeaveGroup {
+            item {
+                WeaveListRow(
+                    title = "Daily goal",
+                    subtitle = "Games each day",
+                    leading = { WeaveIconTile(Weave.icons.target) },
+                    trailing = {
+                        WeaveStepper(
+                            value = settings.dailyGoal,
+                            onValueChange = { v -> onChange { it.copy(dailyGoal = v) } },
+                            range = 1..8,
+                        )
+                    },
+                )
             }
-        }
-        SectionTitle("Reminder")
-        Panel(Modifier.fillMaxWidth()) {
-            ToggleRow(
-                "Daily reminder",
-                "A nudge if you haven't trained yet that day",
-                settings.reminderEnabled,
-                onReminderToggle,
-            )
-            if (settings.reminderEnabled) {
-                Spacer(Modifier.height(8.dp))
-                Text("Remind me at ${formatHour(settings.reminderHour)}", style = MaterialTheme.typography.bodyMedium)
-                Slider(
-                    value = settings.reminderHour.toFloat(),
-                    onValueChange = { v -> onChange { it.copy(reminderHour = v.toInt()) } },
-                    valueRange = 6f..23f,
-                    steps = 16,
+            item {
+                WeaveListRow(
+                    title = "Vibration feedback",
+                    subtitle = "Buzz on answers and controls",
+                    leading = { WeaveIconTile(Weave.icons.sparkles) },
+                    trailing = {
+                        WeaveSwitch(
+                            checked = settings.haptics,
+                            onCheckedChange = { v -> onChange { it.copy(haptics = v) } },
+                        )
+                    },
                 )
             }
         }
-        SectionTitle("Data")
-        Panel(Modifier.fillMaxWidth()) {
-            Text(
-                "All progress is stored only on this device.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = { confirmReset = true }) {
-                Text("Reset all progress", color = BrainColors.Red)
+
+        WeaveSectionHeader("Reminder")
+        WeaveGroup {
+            item {
+                WeaveListRow(
+                    title = "Daily reminder",
+                    subtitle = "A nudge if you miss a day",
+                    leading = { WeaveIconTile(Weave.icons.bell) },
+                    trailing = {
+                        WeaveSwitch(
+                            checked = settings.reminderEnabled,
+                            onCheckedChange = onReminderToggle,
+                        )
+                    },
+                )
+            }
+            animatedItem(settings.reminderEnabled, "reminder-time") {
+                WeaveListRow(
+                    title = "Remind me at",
+                    value = formatHour(settings.reminderHour),
+                    leading = { WeaveIconTile(Weave.icons.clock) },
+                    control = {
+                        WeaveSlider(
+                            value = settings.reminderHour.toFloat(),
+                            onValueChange = { v -> onChange { it.copy(reminderHour = v.toInt()) } },
+                            valueRange = 6f..23f,
+                            steps = 16,
+                        )
+                    },
+                )
             }
         }
-        Spacer(Modifier.height(24.dp))
-        Text(
-            "Braine v$versionName",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        )
-    }
 
-    if (confirmReset) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("Reset all progress?") },
-            text = { Text("This permanently deletes your scores, levels and streak.") },
-            confirmButton = {
-                TextButton(onClick = { confirmReset = false; onReset() }) { Text("Reset", color = BrainColors.Red) }
-            },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
-        )
-    }
-}
-
-@Composable
-private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        WeaveSectionHeader("Data")
+        WeaveGroup {
+            item {
+                WeaveListRow(
+                    title = "Reset all progress",
+                    subtitle = "Delete scores, levels and streak",
+                    leading = { WeaveIconTile(Weave.icons.delete, tint = Weave.colors.danger) },
+                    onClick = { confirmReset = true },
+                )
+            }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        WeaveFootnote("All progress is stored only on this device.")
+        WeaveFootnote(
+            "Braine v$versionName",
+            Modifier
+                .fillMaxWidth()
+                .padding(top = Weave.space.space6),
+        )
     }
+
+    WeaveDialog(
+        visible = confirmReset,
+        onDismiss = { confirmReset = false },
+        title = "Reset all progress?",
+        text = "This permanently deletes your scores, levels and streak. Your settings stay.",
+        confirmText = "Reset",
+        onConfirm = {
+            confirmReset = false
+            onReset()
+        },
+        dismissText = "Cancel",
+        danger = true,
+        icon = Weave.icons.warning,
+    )
 }
 
 private fun formatHour(h: Int): String = when {

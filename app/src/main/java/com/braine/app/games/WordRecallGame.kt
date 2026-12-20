@@ -1,8 +1,5 @@
 package com.braine.app.games
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,26 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveBadge
+import com.muthukumar.weave.components.WeaveChip
+import com.muthukumar.weave.components.WeaveText
+import com.muthukumar.weave.components.WeaveTone
 
 /** Show a list of words one at a time, then pick them out from a mix with distractors. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,61 +86,73 @@ fun WordRecallGame(session: GameSession) {
             when (phase) {
                 WrPhase.READY -> "Remember ${words.size} words"
                 WrPhase.SHOW -> "Word ${index + 1} of ${words.size}"
-                WrPhase.PICK -> "Select the words you saw  (${selected.size}/${words.size})"
-                WrPhase.REVIEW -> if (passed) "Great recall!" else "Not quite — amber ones were missed"
+                WrPhase.PICK -> "Select the words you saw · ${selected.size} picked"
+                WrPhase.REVIEW -> if (passed) "Great recall!" else "Not quite — see the marked words"
             },
             color = when {
-                phase == WrPhase.REVIEW && passed -> BrainColors.Green
-                phase == WrPhase.REVIEW -> BrainColors.Red
-                phase == WrPhase.PICK -> BrainColors.Teal
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == WrPhase.REVIEW && passed -> Weave.colors.successText
+                phase == WrPhase.REVIEW -> Weave.colors.dangerText
+                phase == WrPhase.PICK -> Weave.colors.paletteColor(1)
+                else -> Weave.colors.textSecondary
             },
         )
         if (phase == WrPhase.READY || phase == WrPhase.SHOW) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(current ?: "", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = BrainColors.Teal)
+                WeaveText(
+                    current ?: "",
+                    style = Weave.type.numeral,
+                    color = Weave.colors.paletteColor(1),
+                )
             }
         } else {
-            FlowRow(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEach { w ->
-                    val isSel = w in selected
-                    val color = when {
-                        phase == WrPhase.PICK && isSel -> BrainColors.Sky
-                        phase == WrPhase.REVIEW && isSel && w in words -> BrainColors.Green
-                        phase == WrPhase.REVIEW && isSel -> BrainColors.Red
-                        phase == WrPhase.REVIEW && w in words -> BrainColors.Amber
-                        else -> Color.Transparent
-                    }
-                    Text(
-                        w,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (color == Color.Transparent) BrainColors.SurfaceHigh else color.copy(alpha = 0.25f))
-                            .border(1.5.dp, if (color == Color.Transparent) BrainColors.Outline else color, RoundedCornerShape(12.dp))
-                            .clickable(enabled = phase == WrPhase.PICK) {
-                                selected = if (isSel) selected - w else selected + w
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                FlowRow(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(Weave.space.space2, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Weave.space.space2),
+                ) {
+                    if (phase == WrPhase.REVIEW) {
+                        options.forEach { w ->
+                            key(w) {
+                                val isSel = w in selected
+                                val seen = w in words
+                                val (label, tone) = when {
+                                    isSel && seen -> "✓ $w" to WeaveTone.Success
+                                    isSel -> "✗ $w" to WeaveTone.Danger
+                                    seen -> "! $w" to WeaveTone.Warning
+                                    else -> w to WeaveTone.Neutral
+                                }
+                                WeaveBadge(label, tone = tone)
                             }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        fontSize = 17.sp,
-                    )
+                        }
+                    } else {
+                        options.forEach { w ->
+                            key(w) {
+                                val isSel = w in selected
+                                WeaveChip(
+                                    text = w,
+                                    selected = isSel,
+                                    onClick = { selected = if (isSel) selected - w else selected + w },
+                                    enabled = phase == WrPhase.PICK,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        BigButton(
-            "Done",
+        Spacer(Modifier.height(Weave.space.space3))
+        WeaveButton(
+            text = "Done",
             onClick = { finish() },
+            modifier = Modifier.fillMaxWidth(),
             enabled = phase == WrPhase.PICK && selected.isNotEmpty(),
-            color = BrainColors.Teal,
+            size = WeaveButtonSize.Large,
+            fullWidth = true,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Weave.space.space6))
     }
 }
 

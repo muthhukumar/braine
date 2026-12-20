@@ -12,6 +12,7 @@
 #   RELEASE_STORE_PASSWORD    keystore password
 #   RELEASE_KEY_ALIAS         key alias
 #   RELEASE_KEY_PASSWORD      key password
+#   WEAVE_PACKAGES_TOKEN      GitHub token with read:packages, to download Weave from GitHub Packages
 #   GOOGLE_SERVICES_JSON      optional: contents of app/google-services.json (Firebase apps keep it git-ignored)
 #
 # Optional repo variables:
@@ -102,11 +103,20 @@ jobs:
             echo "Wrote $APP_MODULE/google-services.json"
           fi
 
+      - name: Unit tests
+        working-directory: ${{ env.ANDROID_DIR }}
+        env:
+          WEAVE_PACKAGES_TOKEN: ${{ secrets.WEAVE_PACKAGES_TOKEN }}
+        run: |
+          chmod +x gradlew
+          ./gradlew ":${{ env.APP_MODULE }}:testDebugUnitTest" -PnoBump --stacktrace
+
       - name: Build
         working-directory: ${{ env.ANDROID_DIR }}
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
+          WEAVE_PACKAGES_TOKEN: ${{ secrets.WEAVE_PACKAGES_TOKEN }}
         run: |
           chmod +x gradlew
           ./gradlew ":$APP_MODULE:assembleRelease" -PnoBump --stacktrace

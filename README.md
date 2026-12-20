@@ -1,7 +1,7 @@
 # Braine
 
 An offline Android brain-training app. Sixteen short games, a daily workout and progress charts, all
-computed on the device. Extracted from Sefira's Brain module into a standalone app.
+computed on the device. Built with [Weave](../../weave), the shared Jetpack Compose design system.
 
 **Status:** personal project, private repo. Android only. No network code, no accounts, no analytics.
 
@@ -35,20 +35,33 @@ levels and an optional daily reminder.
 ## Architecture
 
 ```
-Android app ──► local storage on the device
+Android app ──► Weave (design system) ──► local storage on the device
 ```
 
-- Kotlin, Jetpack Compose, dark theme.
+- Kotlin, Jetpack Compose, Weave 0.5.0, light and dark modes.
+- Braine's own Weave theme lives in `tokens/braine.tokens.json` and the `:themes:braine` module
+  (warm graphite with a bright lichen accent in dark mode, clean paper with deep forest lichen in
+  light mode; Inter + Geist Mono).
+- Screens use WeaveScaffold / WeaveNavBar / WeaveTabScreens for the three tabs and WeaveScreens for
+  the Intro → Play → Result stack. Every standard control is the real Weave component (WeaveButton,
+  WeaveKeypad, WeaveChip, WeaveSegmented, WeaveDialog, WeaveListRow, WeaveGroup, …); only the
+  game boards and tiles are app-domain UI, built from Weave surfaces and tokens under Weave's
+  spacing, sizing, shape, type, colour and motion conventions.
 - No backend, no Firebase, no HTTP client.
 - All progress stays in app-private storage and is removed when you uninstall.
+- Design notes: [`design/README.md`](design/README.md).
 
 ## Requirements
 
 | | Required | Notes |
 |---|---|---|
 | JDK | 17 | Homebrew `openjdk@17` on this machine |
-| Android device | 8.0+ (`minSdk` 26) | `targetSdk` 35 |
-| Gradle | 9.3 | Wrapper included |
+| Android device | 8.0+ (`minSdk` 26) | `targetSdk` 37 |
+| Gradle | 9.9.1 | Wrapper included |
+| Weave packages token | read-only GitHub Packages | `~/.config/weave/packages-token` locally, `WEAVE_PACKAGES_TOKEN` in CI |
+
+To build against the local Weave checkout instead of the published packages, set
+`weave.local=true` in `local.properties` (the default `weave.dir` is `../weave`).
 
 ## Build and install
 
@@ -62,10 +75,11 @@ Release builds are signed with `braine-release.keystore` (via the git-ignored
 
 ## Releases (Parcel)
 
-Pushing to `main` triggers `.github/workflows/release-apk.yml`, which builds and signs the release
-APK with the `RELEASE_*` GitHub Actions secrets and publishes a GitHub Release. Parcel on the phone
-installs it from that release. Local `assembleRelease` builds use a lower version code than CI, so
-release from a push, not the laptop.
+Pushing to `main` triggers `.github/workflows/release-apk.yml`, which runs the unit tests, builds
+and signs the release APK with the `RELEASE_*` GitHub Actions secrets, and publishes a GitHub
+Release. Parcel on the phone installs it from that release. The workflow also needs the
+`WEAVE_PACKAGES_TOKEN` secret to download Weave from GitHub Packages. Local `assembleRelease`
+builds use a lower version code than CI, so release from a push, not the laptop.
 
 ## Data ownership
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,8 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
 
 /** Flash a pattern of tiles, then the player recreates it. */
 @Composable
@@ -63,17 +61,17 @@ fun PatternGame(session: GameSession) {
                 PatPhase.DONE -> if (wrongTile == null) "Perfect!" else "Missed — here's the pattern"
             },
             color = when {
-                phase == PatPhase.DONE && wrongTile != null -> BrainColors.Red
-                phase == PatPhase.DONE -> BrainColors.Green
-                phase == PatPhase.RECALL -> BrainColors.Teal
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == PatPhase.DONE && wrongTile != null -> Weave.colors.dangerText
+                phase == PatPhase.DONE -> Weave.colors.successText
+                phase == PatPhase.RECALL -> Weave.colors.paletteColor(1)
+                else -> Weave.colors.textSecondary
             },
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             TileGrid(
                 size = gridSize,
                 enabled = phase == PatPhase.RECALL,
-                litColor = BrainColors.Sky,
+                litColor = Weave.colors.paletteColor(0),
                 stateOf = { idx ->
                     when (phase) {
                         PatPhase.SHOW -> if (idx in pattern) TileState.LIT else TileState.IDLE

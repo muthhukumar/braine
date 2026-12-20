@@ -1,9 +1,6 @@
 package com.braine.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,21 +15,22 @@ import com.braine.app.data.GameId
 import com.braine.app.games.BlindPathGame
 import com.braine.app.games.CodeBreakerGame
 import com.braine.app.games.DigitSpanGame
-import com.braine.app.games.MiniSudokuGame
-import com.braine.app.games.QueensGame
-import com.braine.app.games.TallyGame
-import com.braine.app.games.TangoGame
-import com.braine.app.games.ZipGame
 import com.braine.app.games.Feedback
 import com.braine.app.games.GameFrame
 import com.braine.app.games.GameSession
 import com.braine.app.games.MentalMathGame
+import com.braine.app.games.MiniSudokuGame
 import com.braine.app.games.NBackGame
 import com.braine.app.games.PairsGame
 import com.braine.app.games.PatternGame
+import com.braine.app.games.QueensGame
 import com.braine.app.games.SequenceGame
 import com.braine.app.games.StroopGame
+import com.braine.app.games.TallyGame
+import com.braine.app.games.TangoGame
 import com.braine.app.games.WordRecallGame
+import com.braine.app.games.ZipGame
+import com.muthukumar.weave.components.WeaveDialog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -89,23 +87,17 @@ fun PlayScreen(
         }
     }
 
-    if (confirmQuit) {
-        AlertDialog(
-            onDismissRequest = { confirmQuit = false },
-            title = { Text("End this session?") },
-            text = {
-                Text(
-                    if (session.score > 0) "Your score of ${session.score} will be saved and counts toward your streak."
-                    else "You haven't scored yet — nothing will be saved."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmQuit = false
-                    if (session.score > 0) session.quit() else onAbandon()
-                }) { Text("End") }
-            },
-            dismissButton = { TextButton(onClick = { confirmQuit = false }) { Text("Keep playing") } },
-        )
-    }
+    WeaveDialog(
+        visible = confirmQuit,
+        onDismiss = { confirmQuit = false },
+        title = "End this session?",
+        text = if (session.score > 0) "Your score of ${session.score} will be saved and counts toward your streak."
+        else "You haven't scored yet — nothing will be saved.",
+        confirmText = "End",
+        onConfirm = {
+            confirmQuit = false
+            if (session.score > 0) session.quit() else onAbandon()
+        },
+        dismissText = "Keep playing",
+    )
 }

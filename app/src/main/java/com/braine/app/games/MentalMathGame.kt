@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,10 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.braine.app.ui.theme.BrainColors
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveKeypad
+import com.muthukumar.weave.components.WeaveText
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -78,44 +77,50 @@ fun MentalMathGame(session: GameSession) {
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(Weave.space.space2))
         TimerBar(timeLeft)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+                WeaveText(
                     when {
                         result == false -> "${problem.text} = ${problem.answer}"
                         hidden -> "? ? ?"
                         else -> problem.text
                     },
-                    fontSize = if (problem.text.length > 12) 34.sp else 46.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = if (problem.text.length > 12) Weave.type.headline else Weave.type.numeral,
                     color = when (result) {
-                        true -> BrainColors.Green
-                        false -> BrainColors.Red
-                        null -> if (hidden) BrainColors.Outline else MaterialTheme.colorScheme.onSurface
+                        true -> Weave.colors.successText
+                        false -> Weave.colors.dangerText
+                        null -> if (hidden) Weave.colors.borderStrong else Weave.colors.text
                     },
                 )
                 if (hidden && result == null) {
-                    Text("Hold it in mind!", color = BrainColors.Amber, style = MaterialTheme.typography.bodyMedium)
+                    WeaveText("Hold it in mind!", style = Weave.type.callout, color = Weave.colors.warningText)
                 }
-                Spacer(Modifier.height(20.dp))
-                Text(
+                Spacer(Modifier.height(Weave.space.space5))
+                WeaveText(
                     input.ifEmpty { " " },
-                    fontSize = 40.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BrainColors.Teal,
+                    style = Weave.type.numeral,
+                    color = Weave.colors.paletteColor(1),
                 )
             }
         }
-        NumberPad(
+        WeaveKeypad(
             enabled = result == null,
+            modifier = Modifier.fillMaxWidth(),
             onDigit = { if (input.length < 5) input += it },
             onBackspace = { input = input.dropLast(1) },
         )
-        Spacer(Modifier.height(10.dp))
-        BigButton("Submit", onClick = { submit() }, enabled = result == null && input.isNotEmpty(), color = BrainColors.Teal)
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(Weave.space.space2))
+        WeaveButton(
+            text = "Submit",
+            onClick = { submit() },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = result == null && input.isNotEmpty(),
+            size = WeaveButtonSize.Large,
+            fullWidth = true,
+        )
+        Spacer(Modifier.height(Weave.space.space5))
     }
 }
 

@@ -1,38 +1,34 @@
 package com.braine.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.braine.app.data.BrainState
 import com.braine.app.data.Difficulty
 import com.braine.app.data.GameId
-import com.braine.app.games.BigButton
-import com.braine.app.ui.theme.BrainColors
+import com.braine.app.data.color
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonKind
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveCard
+import com.muthukumar.weave.components.WeaveScaffold
+import com.muthukumar.weave.components.WeaveSectionHeader
+import com.muthukumar.weave.components.WeaveSegmented
+import com.muthukumar.weave.components.WeaveStat
+import com.muthukumar.weave.components.WeaveStatRow
+import com.muthukumar.weave.components.WeaveText
+import com.muthukumar.weave.components.WeaveTopBar
 
 @Composable
 fun GameIntroScreen(
@@ -46,86 +42,91 @@ fun GameIntroScreen(
     val st = state.statsFor(game)
     val skipLevel = (st.bestLevel - 2).coerceAtLeast(1)
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-    ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            EmojiBadge(game.emoji, game.skill.color, size = 88.dp)
-            Spacer(Modifier.height(14.dp))
-            Text(game.title, style = MaterialTheme.typography.headlineMedium)
-            Text(game.skill.label, color = game.skill.color, style = MaterialTheme.typography.labelLarge)
-        }
-        Spacer(Modifier.height(20.dp))
-        Panel(Modifier.fillMaxWidth()) {
-            Text("How to play", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(game.howTo, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Starts easy and gets harder every time you succeed. 3 lives per session.",
-                style = MaterialTheme.typography.bodySmall,
-                color = BrainColors.Teal,
+    WeaveScaffold(topBar = { WeaveTopBar(game.title, onBack = onBack) }) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Weave.space.screenGutter)
+                .padding(top = Weave.space.space2, bottom = Weave.space.space6),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            EmojiTile(
+                game.emoji,
+                game.skill.color(),
+                size = Weave.space.space18 + Weave.space.space6,
+                style = Weave.type.display,
             )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            MiniStat("Best score", st.bestScore.toString(), Modifier.weight(1f))
-            MiniStat("Best level", if (st.bestLevel == 0) "–" else st.bestLevel.toString(), Modifier.weight(1f))
-            MiniStat("Played", st.plays.toString(), Modifier.weight(1f))
-        }
-        SectionTitle("Difficulty")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Difficulty.entries.forEach { d ->
-                val sel = d == difficulty
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (sel) BrainColors.Violet.copy(alpha = 0.18f) else BrainColors.Surface)
-                        .border(1.5.dp, if (sel) BrainColors.Violet else BrainColors.Outline, RoundedCornerShape(16.dp))
-                        .clickable { onDifficulty(d) }
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(d.label, fontWeight = FontWeight.Bold, color = if (sel) BrainColors.Violet else MaterialTheme.colorScheme.onSurface)
-                    Text("×${d.scoreMultiplier} pts", style = MaterialTheme.typography.bodySmall, color = BrainColors.Amber)
-                    Text(
-                        d.blurb,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+            Spacer(Modifier.height(Weave.space.space3))
+            WeaveText(game.skill.label, style = Weave.type.overline, color = game.skill.color())
+            Spacer(Modifier.height(Weave.space.space1))
+            WeaveText(game.title, style = Weave.type.display, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(Weave.space.space2))
+            WeaveText(
+                game.tagline,
+                style = Weave.type.callout,
+                color = Weave.colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Weave.space.space4))
+
+            WeaveCard(Modifier.fillMaxWidth()) {
+                WeaveText("How to play", style = Weave.type.title)
+                Spacer(Modifier.height(Weave.space.space2))
+                WeaveText(game.howTo, style = Weave.type.body, color = Weave.colors.textSecondary)
+                Spacer(Modifier.height(Weave.space.space2))
+                WeaveText(
+                    "Starts easy and gets harder every time you succeed. 3 lives per session.",
+                    style = Weave.type.caption,
+                    color = Weave.colors.accentText,
+                )
+            }
+            Spacer(Modifier.height(Weave.space.space4))
+            WeaveStatRow(
+                listOf(
+                    WeaveStat("Best score", formatScore(st.bestScore.toLong())),
+                    WeaveStat("Best level", if (st.bestLevel == 0) "–" else "${st.bestLevel}"),
+                    WeaveStat("Played", "${st.plays}"),
+                ),
+            )
+
+            WeaveSectionHeader("Difficulty", modifier = Modifier.fillMaxWidth())
+            WeaveSegmented(
+                options = Difficulty.entries,
+                selected = difficulty,
+                onSelect = onDifficulty,
+                label = { it.label },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Weave.space.space3))
+            WeaveText(
+                "×${difficulty.scoreMultiplier} points · ${difficulty.blurb}",
+                style = Weave.type.callout,
+                color = Weave.colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(Weave.space.space6))
+
+            WeaveButton(
+                text = "Start at Level 1",
+                onClick = { onStart(1) },
+                modifier = Modifier.fillMaxWidth(),
+                size = WeaveButtonSize.Large,
+                fullWidth = true,
+            )
+            if (skipLevel > 1) {
+                Spacer(Modifier.height(Weave.space.space2))
+                WeaveButton(
+                    text = "Skip ahead to Level $skipLevel",
+                    onClick = { onStart(skipLevel) },
+                    modifier = Modifier.fillMaxWidth(),
+                    kind = WeaveButtonKind.Secondary,
+                    size = WeaveButtonSize.Large,
+                    fullWidth = true,
+                )
             }
         }
-        Spacer(Modifier.height(24.dp))
-        BigButton("Start at Level 1", onClick = { onStart(1) })
-        if (skipLevel > 1) {
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { onStart(skipLevel) },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-            ) { Text("Skip ahead to Level $skipLevel") }
-        }
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun MiniStat(label: String, value: String, modifier: Modifier) {
-    Panel(modifier, padding = 12.dp) {
-        Text(value, style = MaterialTheme.typography.titleLarge, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center,
-        )
     }
 }

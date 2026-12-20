@@ -1,17 +1,12 @@
 package com.braine.app.games
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,10 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,24 +25,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.braine.app.logic.BlindPath
 import com.braine.app.logic.TallyItem
 import com.braine.app.logic.codeFeedback
 import com.braine.app.logic.secretCode
 import com.braine.app.logic.tallyStream
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.WeaveAction
+import com.muthukumar.weave.WeaveIndication
+import com.muthukumar.weave.WeaveSurface
+import com.muthukumar.weave.components.WeaveButton
+import com.muthukumar.weave.components.WeaveButtonSize
+import com.muthukumar.weave.components.WeaveKeypad
+import com.muthukumar.weave.components.WeaveText
 
 // ------------------------------------------------------------------------------ Blind Path
 
@@ -93,6 +88,7 @@ fun BlindPathGame(session: GameSession) {
         }
     }
 
+    val arrowTransition = Weave.motion.fadeThrough()
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         PhaseLabel(
             when (phase) {
@@ -102,22 +98,29 @@ fun BlindPathGame(session: GameSession) {
                 PathPhase.DONE -> if (tapped == puzzle.end) "Spot on!" else "You'd have ended here"
             },
             color = when {
-                phase == PathPhase.DONE && tapped != puzzle.end -> BrainColors.Red
-                phase == PathPhase.DONE -> BrainColors.Green
-                phase == PathPhase.ANSWER -> BrainColors.Teal
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == PathPhase.DONE && tapped != puzzle.end -> Weave.colors.dangerText
+                phase == PathPhase.DONE -> Weave.colors.successText
+                phase == PathPhase.ANSWER -> Weave.colors.paletteColor(1)
+                else -> Weave.colors.textSecondary
             },
         )
-        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth().height(Weave.space.space18 + Weave.space.space10),
+            contentAlignment = Alignment.Center,
+        ) {
             AnimatedContent(
                 targetState = step,
-                transitionSpec = { (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith fadeOut() },
+                transitionSpec = { arrowTransition },
                 label = "arrow",
             ) { s ->
                 if (s >= 0) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(puzzle.moves[s].arrow, fontSize = 72.sp, color = BrainColors.Amber, fontWeight = FontWeight.Bold)
-                        Text("${s + 1} / ${puzzle.moves.size}", color = BrainColors.TextDim, style = MaterialTheme.typography.bodySmall)
+                        WeaveText(puzzle.moves[s].arrow, style = Weave.type.numeral, color = Weave.colors.warning)
+                        WeaveText(
+                            "${s + 1} / ${puzzle.moves.size}",
+                            style = Weave.type.caption,
+                            color = Weave.colors.textSecondary,
+                        )
                     }
                 }
             }
@@ -126,7 +129,7 @@ fun BlindPathGame(session: GameSession) {
             TileGrid(
                 size = puzzle.n,
                 enabled = phase == PathPhase.ANSWER,
-                litColor = BrainColors.Amber,
+                litColor = Weave.colors.warning,
                 stateOf = { i ->
                     when (phase) {
                         PathPhase.READY -> if (i == puzzle.start) TileState.LIT else TileState.IDLE
@@ -147,26 +150,32 @@ fun BlindPathGame(session: GameSession) {
                 },
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Weave.space.space4))
     }
 }
 
 // ----------------------------------------------------------------------------- Code Breaker
 
-private val CodeColors = listOf(
-    BrainColors.Violet, BrainColors.Teal, BrainColors.Amber, BrainColors.Rose,
-    BrainColors.Sky, BrainColors.Green, BrainColors.Flame,
-)
-
 private data class Guess(val pegs: List<Int>, val exact: Int, val near: Int)
 
 /** Mastermind. From level 5 older guesses are covered, so their clues must be remembered. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CodeBreakerGame(session: GameSession) {
+    val haptics = Weave.haptics
+    val codeColors = listOf(
+        Weave.colors.paletteColor(2),
+        Weave.colors.paletteColor(1),
+        Weave.colors.warning,
+        Weave.colors.paletteColor(3),
+        Weave.colors.paletteColor(0),
+        Weave.colors.paletteColor(5),
+        Weave.colors.paletteColor(6),
+    )
     var round by remember { mutableIntStateOf(0) }
     val level = remember(round) { session.level }
     val length = if (level <= 2) 3 else if (level <= 6) 4 else 5
-    val colours = (3 + (level + 1) / 2).coerceAtMost(CodeColors.size).coerceAtLeast(length + 1)
+    val colours = (3 + (level + 1) / 2).coerceAtMost(codeColors.size).coerceAtLeast(length + 1)
     val maxGuesses = if (length == 5) 9 else 8
     val visible = if (level >= 5) 2 else Int.MAX_VALUE
     val code = remember(round) { secretCode(length, colours, repeats = level >= 6) }
@@ -206,97 +215,158 @@ fun CodeBreakerGame(session: GameSession) {
                 null -> "Guess ${guesses.size + 1} of $maxGuesses · $length pegs" + if (level >= 6) " · repeats allowed" else ""
             },
             color = when (outcome) {
-                true -> BrainColors.Green
-                false -> BrainColors.Red
-                null -> MaterialTheme.colorScheme.onSurfaceVariant
+                true -> Weave.colors.successText
+                false -> Weave.colors.dangerText
+                null -> Weave.colors.textSecondary
             },
         )
         if (outcome != null) {
-            PegRow(code, size = 34.dp)
-            Spacer(Modifier.height(12.dp))
+            PegRow(code, size = Weave.size.iconXl, colors = codeColors)
+            Spacer(Modifier.height(Weave.space.space3))
         } else {
-            Text(
-                "●  right colour, right spot      ○  right colour, wrong spot",
-                color = BrainColors.TextDim,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                WeaveText("● right colour, right spot", style = Weave.type.callout, color = Weave.colors.textSecondary)
+                WeaveText("○ right colour, wrong spot", style = Weave.type.callout, color = Weave.colors.textSecondary)
+            }
         }
         Column(
             Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(Weave.space.space1, Alignment.Bottom),
         ) {
             guesses.forEachIndexed { k, g ->
                 val hidden = outcome == null && guesses.size - k > visible
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(BrainColors.Surface)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                WeaveSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = Weave.shapes.control,
+                    ground = Weave.colors.surface,
                 ) {
-                    Text("${k + 1}", Modifier.width(22.dp), color = BrainColors.TextDim, style = MaterialTheme.typography.bodySmall)
-                    if (hidden) {
-                        Text("remember it?", Modifier.weight(1f), color = BrainColors.TextDim, style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Box(Modifier.weight(1f)) { PegRow(g.pegs, size = 24.dp) }
-                        Clues(g.exact, g.near, length)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = Weave.space.space3, vertical = Weave.space.space1),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WeaveText(
+                            "${k + 1}",
+                            modifier = Modifier.width(Weave.space.space6),
+                            style = Weave.type.caption,
+                            color = Weave.colors.textTertiary,
+                        )
+                        if (hidden) {
+                            WeaveText(
+                                "remember it?",
+                                modifier = Modifier.weight(1f),
+                                style = Weave.type.callout,
+                                color = Weave.colors.textTertiary,
+                            )
+                        } else {
+                            Box(Modifier.weight(1f)) { PegRow(g.pegs, size = Weave.space.space6, colors = codeColors) }
+                            Clues(g.exact, g.near, length)
+                        }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Weave.space.space3))
         // The guess being built: tap a slot to empty it.
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space1)) {
             current.forEachIndexed { i, c ->
-                Box(
-                    Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(c?.let { CodeColors[it] } ?: BrainColors.SurfaceHigh)
-                        .border(1.dp, BrainColors.OutlineStrong, CircleShape)
-                        .clickable(enabled = outcome == null) { current[i] = null },
-                )
+                WeaveSurface(
+                    action = WeaveAction.Click(
+                        onClick = {
+                            haptics.tick()
+                            current[i] = null
+                        },
+                        label = "Empty slot ${i + 1}",
+                    ),
+                    indication = WeaveIndication.PressScale,
+                    enabled = outcome == null,
+                    modifier = Modifier
+                        .size(Weave.size.touchMin)
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = "Slot ${i + 1}, " + if (c == null) "empty" else "colour ${c + 1}"
+                        },
+                    shape = Weave.shapes.round,
+                    ground = Color.Transparent,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WeaveSurface(
+                        modifier = Modifier.size(Weave.space.space10),
+                        shape = Weave.shapes.round,
+                        ground = c?.let { codeColors[it] } ?: Weave.colors.surfaceRaised,
+                        border = Weave.colors.borderStrong,
+                        borderWidth = Weave.stroke.emphasis,
+                    ) {}
+                }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(Weave.space.space2))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Weave.space.space1, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(Weave.space.space1),
+        ) {
             for (c in 0 until colours) {
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(CodeColors[c])
-                        .clickable(enabled = outcome == null) {
+                WeaveSurface(
+                    action = WeaveAction.Click(
+                        onClick = {
+                            haptics.tick()
                             val slot = current.indexOfFirst { it == null }
                             if (slot >= 0) current[slot] = c
                         },
-                )
+                        label = "Colour ${c + 1}",
+                    ),
+                    indication = WeaveIndication.PressScale,
+                    enabled = outcome == null,
+                    modifier = Modifier
+                        .size(Weave.size.touchMin)
+                        .semantics(mergeDescendants = true) { contentDescription = "Colour ${c + 1}" },
+                    shape = Weave.shapes.round,
+                    ground = Color.Transparent,
+                    contentAlignment = Alignment.Center,
+                ) {
+                    WeaveSurface(
+                        modifier = Modifier.size(Weave.space.space8),
+                        shape = Weave.shapes.round,
+                        ground = codeColors[c],
+                    ) {}
+                }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        BigButton("Check", onClick = ::check, enabled = outcome == null && current.none { it == null })
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Weave.space.space3))
+        WeaveButton(
+            text = "Check",
+            onClick = ::check,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = outcome == null && current.none { it == null },
+            size = WeaveButtonSize.Large,
+            fullWidth = true,
+        )
+        Spacer(Modifier.height(Weave.space.space4))
     }
 }
 
 @Composable
-private fun PegRow(pegs: List<Int>, size: Dp) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        pegs.forEach { Box(Modifier.size(size).clip(CircleShape).background(CodeColors[it])) }
+private fun PegRow(pegs: List<Int>, size: Dp, colors: List<Color>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space2)) {
+        pegs.forEach { WeaveSurface(Modifier.size(size), shape = Weave.shapes.round, ground = colors[it]) {} }
     }
 }
 
 /** ● right colour, right place; ○ right colour, wrong place. */
 @Composable
 private fun Clues(exact: Int, near: Int, length: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space1), verticalAlignment = Alignment.CenterVertically) {
         repeat(length) { i ->
-            val m = Modifier.size(12.dp).clip(CircleShape)
+            val size = Weave.space.space3
             when {
-                i < exact -> Box(m.background(BrainColors.Text))
-                i < exact + near -> Box(m.border(2.dp, BrainColors.Text, CircleShape))
-                else -> Box(m.background(BrainColors.SurfaceHighest))
+                i < exact -> WeaveSurface(Modifier.size(size), shape = Weave.shapes.round, ground = Weave.colors.text) {}
+                i < exact + near -> WeaveSurface(
+                    Modifier.size(size),
+                    shape = Weave.shapes.round,
+                    ground = Color.Transparent,
+                    border = Weave.colors.text,
+                    borderWidth = Weave.stroke.emphasis,
+                ) {}
+                else -> WeaveSurface(Modifier.size(size), shape = Weave.shapes.round, ground = Weave.colors.textDisabled) {}
             }
         }
     }
@@ -304,7 +374,6 @@ private fun Clues(exact: Int, near: Int, length: Int) {
 
 // ------------------------------------------------------------------------------------ Tally
 
-private val TallyColors = listOf(BrainColors.Teal, BrainColors.Rose, BrainColors.Amber, BrainColors.Sky)
 private val TallyNames = listOf("teal circles", "pink squares", "amber triangles", "blue diamonds")
 
 private enum class TallyPhase { READY, SHOW, ANSWER, DONE }
@@ -312,6 +381,12 @@ private enum class TallyPhase { READY, SHOW, ANSWER, DONE }
 /** Keep a running count of several kinds at once; later some of them leave again. */
 @Composable
 fun TallyGame(session: GameSession) {
+    val tallyColors = listOf(
+        Weave.colors.paletteColor(1),
+        Weave.colors.paletteColor(3),
+        Weave.colors.paletteColor(4),
+        Weave.colors.paletteColor(0),
+    )
     var round by remember { mutableIntStateOf(0) }
     var stream by remember { mutableStateOf(listOf<TallyItem>()) }
     var kinds by remember { mutableIntStateOf(2) }
@@ -362,57 +437,72 @@ fun TallyGame(session: GameSession) {
                 TallyPhase.DONE -> if (input.toIntOrNull() == answer) "Correct!" else "There were $answer"
             },
             color = when {
-                phase == TallyPhase.DONE && input.toIntOrNull() != answer -> BrainColors.Red
-                phase == TallyPhase.DONE -> BrainColors.Green
-                phase == TallyPhase.ANSWER -> TallyColors[asked]
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == TallyPhase.DONE && input.toIntOrNull() != answer -> Weave.colors.dangerText
+                phase == TallyPhase.DONE -> Weave.colors.successText
+                phase == TallyPhase.ANSWER -> tallyColors[asked]
+                else -> Weave.colors.textSecondary
             },
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            for (k in 0 until kinds) TallyShape(k, 22.dp, alpha = if (phase == TallyPhase.ANSWER && k != asked) 0.3f else 1f)
+        Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space3)) {
+            for (k in 0 until kinds) {
+                TallyShape(
+                    k,
+                    Weave.space.space5,
+                    tallyColors[k].copy(alpha = if (phase == TallyPhase.ANSWER && k != asked) 0.3f else 1f),
+                )
+            }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val s = showing
             if (phase == TallyPhase.SHOW && s != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TallyShape(s.second.kind, 120.dp, alpha = if (s.second.delta < 0) 0.35f else 1f)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
+                    TallyShape(
+                        s.second.kind,
+                        Weave.space.space18 + Weave.space.space10,
+                        tallyColors[s.second.kind].copy(alpha = if (s.second.delta < 0) 0.35f else 1f),
+                    )
+                    Spacer(Modifier.height(Weave.space.space3))
+                    WeaveText(
                         if (s.second.delta < 0) "− leaves" else "+ arrives",
-                        color = if (s.second.delta < 0) BrainColors.Red else BrainColors.Green,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
+                        style = Weave.type.titleSmall,
+                        color = if (s.second.delta < 0) Weave.colors.dangerText else Weave.colors.successText,
                     )
                 }
             } else if (phase == TallyPhase.ANSWER || phase == TallyPhase.DONE) {
-                Text(
+                WeaveText(
                     input.ifEmpty { "?" },
-                    fontSize = 72.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = Weave.type.numeral,
                     color = when {
-                        phase == TallyPhase.DONE && input.toIntOrNull() == answer -> BrainColors.Green
-                        phase == TallyPhase.DONE -> BrainColors.Red
-                        input.isEmpty() -> BrainColors.Outline
-                        else -> BrainColors.Text
+                        phase == TallyPhase.DONE && input.toIntOrNull() == answer -> Weave.colors.successText
+                        phase == TallyPhase.DONE -> Weave.colors.dangerText
+                        input.isEmpty() -> Weave.colors.borderStrong
+                        else -> Weave.colors.text
                     },
                 )
             }
         }
-        NumberPad(
+        WeaveKeypad(
             enabled = phase == TallyPhase.ANSWER,
+            modifier = Modifier.fillMaxWidth(),
             onDigit = { if (input.length < 2) input += it },
             onBackspace = { input = input.dropLast(1) },
         )
-        Spacer(Modifier.height(10.dp))
-        BigButton("OK", onClick = ::submit, enabled = phase == TallyPhase.ANSWER && input.isNotEmpty())
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Weave.space.space2))
+        WeaveButton(
+            text = "OK",
+            onClick = ::submit,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = phase == TallyPhase.ANSWER && input.isNotEmpty(),
+            size = WeaveButtonSize.Large,
+            fullWidth = true,
+        )
+        Spacer(Modifier.height(Weave.space.space4))
     }
 }
 
 /** Each kind has its own colour and shape, so it reads without relying on colour alone. */
 @Composable
-private fun TallyShape(kind: Int, size: Dp, alpha: Float = 1f) {
-    val color = TallyColors[kind].copy(alpha = alpha)
+private fun TallyShape(kind: Int, size: Dp, color: Color) {
     Canvas(Modifier.size(size)) { drawTallyShape(kind, color) }
 }
 

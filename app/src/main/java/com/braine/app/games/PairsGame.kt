@@ -1,9 +1,6 @@
 package com.braine.app.games
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,12 +19,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.WeaveAction
+import com.muthukumar.weave.WeaveIndication
+import com.muthukumar.weave.WeaveSurface
+import com.muthukumar.weave.components.WeaveText
 import kotlinx.coroutines.launch
 
 private val SYMBOLS = listOf("🍎", "🚀", "🎸", "🐙", "🌵", "⚽", "🎲", "🦊", "🍩", "🌙", "🔑", "🐢", "🎈", "🍄", "⚓")
@@ -81,18 +77,18 @@ fun PairsGame(session: GameSession) {
                 else -> "Misses left: ${budget - misses}"
             },
             color = when {
-                done == true -> BrainColors.Green
-                done == false -> BrainColors.Red
-                !preview && budget - misses <= 1 -> BrainColors.Amber
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                done == true -> Weave.colors.successText
+                done == false -> Weave.colors.dangerText
+                !preview && budget - misses <= 1 -> Weave.colors.warningText
+                else -> Weave.colors.textSecondary
             },
         )
         Column(
             Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(Weave.space.space2, Alignment.CenterVertically),
         ) {
             cards.indices.chunked(cols).forEach { rowIdx ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space2)) {
                     rowIdx.forEach { i ->
                         val faceUp = preview || i in matched || i in open || done == false
                         Card(
@@ -138,26 +134,46 @@ fun PairsGame(session: GameSession) {
 
 @Composable
 private fun Card(symbol: String, faceUp: Boolean, matched: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val rotation by animateFloatAsState(if (faceUp) 180f else 0f, tween(250), label = "flip")
-    Box(
-        modifier
+    val progress by animateFloatAsState(if (faceUp) 1f else 0f, Weave.motion.flip(), label = "flip")
+    val backTint = Weave.colors.paletteColor(2).copy(alpha = 0.55f)
+    val ground = when {
+        matched -> Weave.colors.success.copy(alpha = 0.22f)
+        progress > 0.5f -> Weave.colors.surfaceRaised
+        else -> backTint
+    }
+    WeaveSurface(
+        action = WeaveAction.Click(onClick = onClick, label = if (faceUp) symbol else "Face-down card"),
+        indication = WeaveIndication.PressScale,
+        enabled = true,
+        modifier = modifier
             .aspectRatio(0.8f)
-            .graphicsLayer { rotationY = rotation; cameraDistance = 12 * density }
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                when {
-                    matched -> BrainColors.Green.copy(alpha = 0.22f)
-                    rotation > 90f -> BrainColors.SurfaceHigh
-                    else -> BrainColors.Violet.copy(alpha = 0.55f)
+            .semantics(mergeDescendants = true) {
+                contentDescription = when {
+                    matched -> "Matched ${symbol}"
+                    progress > 0.5f -> "Card ${symbol}"
+                    else -> "Face-down card"
                 }
-            )
-            .clickable(onClick = onClick),
+            }
+            .graphicsLayer {
+                rotationY = progress * 180f
+                cameraDistance = 12 * density
+            },
+        shape = Weave.shapes.control,
+        ground = ground,
         contentAlignment = Alignment.Center,
     ) {
-        if (rotation > 90f) {
-            Text(symbol, fontSize = 30.sp, modifier = Modifier.graphicsLayer { rotationY = 180f })
+        if (progress > 0.5f) {
+            WeaveText(
+                symbol,
+                style = Weave.type.headline,
+                modifier = Modifier.graphicsLayer { rotationY = 180f },
+            )
         } else {
-            Box(Modifier.fillMaxSize(0.4f).clip(RoundedCornerShape(50)).background(BrainColors.Violet.copy(alpha = 0.5f)))
+            WeaveSurface(
+                modifier = Modifier.fillMaxSize(0.4f),
+                shape = Weave.shapes.round,
+                ground = Weave.colors.paletteColor(2).copy(alpha = 0.6f),
+            ) {}
         }
     }
 }

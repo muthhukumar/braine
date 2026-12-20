@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,13 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
+import com.muthukumar.weave.components.WeaveKeypad
+import com.muthukumar.weave.components.WeaveText
 import kotlin.random.Random
 
 /** Digit span, forward or reversed. Length grows by one digit per level. */
@@ -82,10 +77,10 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
                 Phase.REVIEW -> if (input == expected.joinToString("")) "Correct!" else "Answer: ${expected.joinToString(" ")}"
             },
             color = when {
-                phase == Phase.INPUT && reverse -> BrainColors.Amber
-                phase == Phase.REVIEW && input != expected.joinToString("") -> BrainColors.Red
-                phase == Phase.REVIEW -> BrainColors.Green
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == Phase.INPUT && reverse -> Weave.colors.warningText
+                phase == Phase.REVIEW && input != expected.joinToString("") -> Weave.colors.dangerText
+                phase == Phase.REVIEW -> Weave.colors.successText
+                else -> Weave.colors.textSecondary
             },
         )
         Box(
@@ -95,35 +90,38 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
             contentAlignment = Alignment.Center,
         ) {
             if (phase == Phase.SHOW || phase == Phase.READY) {
-                Text(
+                WeaveText(
                     showing?.toString() ?: "",
-                    fontSize = 120.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = BrainColors.Teal,
+                    style = Weave.type.numeral,
+                    color = Weave.colors.paletteColor(1),
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = 2.2f
+                        scaleY = 2.2f
+                    },
                 )
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space1)) {
                     for (i in expected.indices) {
                         val ch = input.getOrNull(i)
                         val color = when {
-                            phase == Phase.REVIEW && ch != null && ch.digitToInt() != expected[i] -> BrainColors.Red
-                            phase == Phase.REVIEW -> BrainColors.Green
-                            else -> MaterialTheme.colorScheme.onSurface
+                            phase == Phase.REVIEW && ch != null && ch.digitToInt() != expected[i] -> Weave.colors.dangerText
+                            phase == Phase.REVIEW -> Weave.colors.successText
+                            ch == null -> Weave.colors.borderStrong
+                            else -> Weave.colors.text
                         }
-                        Text(
+                        WeaveText(
                             ch?.toString() ?: "_",
-                            fontSize = if (expected.size > 9) 26.sp else 34.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
-                            color = if (ch == null) BrainColors.Outline else color,
+                            style = if (expected.size > 9) Weave.type.title else Weave.type.numeral,
+                            color = color,
                             textAlign = TextAlign.Center,
                         )
                     }
                 }
             }
         }
-        NumberPad(
+        WeaveKeypad(
             enabled = phase == Phase.INPUT,
+            modifier = Modifier.fillMaxWidth(),
             onDigit = {
                 if (input.length < expected.size) {
                     input += it
@@ -132,7 +130,7 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
             },
             onBackspace = { input = input.dropLast(1) },
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Weave.space.space6))
     }
 }
 

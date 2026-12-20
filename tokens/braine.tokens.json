@@ -1,0 +1,389 @@
+{
+  "$comment": "Braine's theme: lichen green and warm graphite. Dark mode is a warm near-black with a bright lichen accent; light mode is clean paper with a deep forest-lichen accent. Categorical game colours live in the palette; status colours carry right/wrong/missed feedback.",
+  "name": "braine",
+  "displayName": "Braine",
+  "modes": {
+    "dark": {
+      "dark": true
+    },
+    "light": {
+      "dark": false
+    }
+  },
+  "defaultModes": {
+    "dark": "dark",
+    "light": "light"
+  },
+  "fonts": {
+    "sans": {
+      "resource": "inter_variable",
+      "variable": true,
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ]
+    },
+    "mono": {
+      "resource": "geist_mono_variable",
+      "variable": true,
+      "weights": [
+        400,
+        500,
+        600,
+        700
+      ]
+    }
+  },
+  "color": {
+    "background": {
+      "dark": "#0F1110",
+      "light": "#F4F4EF"
+    },
+    "surface": {
+      "dark": "#171A17",
+      "light": "#FFFFFF"
+    },
+    "surfaceRaised": {
+      "dark": "#20241F",
+      "light": "#EAEAE3"
+    },
+    "surfaceOverlay": {
+      "dark": "#2A2F28",
+      "light": "#FFFFFF"
+    },
+    "sheetGround": {
+      "dark": "#171A17",
+      "light": "#F4F4EF"
+    },
+    "scrim": {
+      "dark": {
+        "hex": "#000000",
+        "alpha": 0.72
+      },
+      "light": {
+        "hex": "#000000",
+        "alpha": 0.34
+      }
+    },
+    "divider": {
+      "dark": "#242922",
+      "light": "#E0E0D8"
+    },
+    "border": {
+      "dark": "#333A31",
+      "light": "#CFCEC4"
+    },
+    "borderStrong": {
+      "dark": "#798473",
+      "light": "#7A7B70"
+    },
+    "text": {
+      "dark": "#F2F4ED",
+      "light": "#171915"
+    },
+    "textSecondary": {
+      "dark": "#B4BAB0",
+      "light": "#4A4E45"
+    },
+    "textTertiary": {
+      "dark": "#939B8F",
+      "light": "#5C6155"
+    },
+    "textDisabled": {
+      "dark": "#575D54",
+      "light": "#B0B0A5"
+    },
+    "accent": {
+      "dark": "#A7CD9A",
+      "light": "#3F6B33"
+    },
+    "accentSubtle": {
+      "dark": "#263322",
+      "light": "#E1EBD9"
+    },
+    "onAccent": {
+      "dark": "#101A0B",
+      "light": "#FFFFFF"
+    },
+    "accentText": {
+      "dark": "#C5E4B8",
+      "light": "#2F5A24"
+    },
+    "brand": {
+      "dark": "#A7CD9A",
+      "light": "#3F6B33"
+    },
+    "controlGround": {
+      "dark": "#232821",
+      "light": "#E8E8E0"
+    },
+    "danger": {
+      "dark": "#FF6B78",
+      "light": "#C0362C"
+    },
+    "dangerSubtle": {
+      "dark": "#36181D",
+      "light": "#FBE4E1"
+    },
+    "dangerText": {
+      "dark": "#FF9AA5",
+      "light": "#A1281F"
+    },
+    "success": {
+      "dark": "#6ED6AE",
+      "light": "#1B7A63"
+    },
+    "successSubtle": {
+      "dark": "#112B24",
+      "light": "#DDF3EC"
+    },
+    "successText": {
+      "dark": "#92E6C6",
+      "light": "#14614E"
+    },
+    "warning": {
+      "dark": "#F0B44C",
+      "light": "#A8660A"
+    },
+    "warningSubtle": {
+      "dark": "#33260F",
+      "light": "#F9EBCF"
+    },
+    "warningText": {
+      "dark": "#F6C87A",
+      "light": "#855006"
+    },
+    "info": {
+      "dark": "#72B6FF",
+      "light": "#1F62B8"
+    },
+    "infoSubtle": {
+      "dark": "#122338",
+      "light": "#E2EDFB"
+    },
+    "infoText": {
+      "dark": "#9ACBFF",
+      "light": "#184D91"
+    },
+    "focusRing": {
+      "dark": "#A7CD9A",
+      "light": "#5A6650"
+    }
+  },
+  "palette": [
+    {
+      "dark": "#72B6FF",
+      "light": "#1F62B8"
+    },
+    {
+      "dark": "#45D1B8",
+      "light": "#0F7A68"
+    },
+    {
+      "dark": "#B7A5F5",
+      "light": "#5B4BC4"
+    },
+    {
+      "dark": "#F27D9E",
+      "light": "#C23C66"
+    },
+    {
+      "dark": "#F2C14E",
+      "light": "#9A6500"
+    },
+    {
+      "dark": "#A7CD9A",
+      "light": "#3F6B33"
+    },
+    {
+      "dark": "#F2885C",
+      "light": "#B0521A"
+    },
+    {
+      "dark": "#9AA6B2",
+      "light": "#5A6678"
+    }
+  ],
+  "type": {
+    "display": {
+      "font": "sans",
+      "size": 34,
+      "lineHeight": 40,
+      "weight": 700,
+      "tracking": -0.8
+    },
+    "headline": {
+      "font": "sans",
+      "size": 28,
+      "lineHeight": 34,
+      "weight": 700,
+      "tracking": -0.6
+    },
+    "title": {
+      "font": "sans",
+      "size": 20,
+      "lineHeight": 26,
+      "weight": 600,
+      "tracking": -0.3
+    },
+    "titleSmall": {
+      "font": "sans",
+      "size": 16,
+      "lineHeight": 22,
+      "weight": 600,
+      "tracking": -0.2
+    },
+    "body": {
+      "font": "sans",
+      "size": 15,
+      "lineHeight": 22,
+      "weight": 400
+    },
+    "bodyStrong": {
+      "font": "sans",
+      "size": 15,
+      "lineHeight": 22,
+      "weight": 600
+    },
+    "callout": {
+      "font": "sans",
+      "size": 14,
+      "lineHeight": 20,
+      "weight": 400
+    },
+    "label": {
+      "font": "sans",
+      "size": 14,
+      "lineHeight": 18,
+      "weight": 600
+    },
+    "caption": {
+      "font": "sans",
+      "size": 12,
+      "lineHeight": 16,
+      "weight": 500,
+      "tracking": 0.1
+    },
+    "overline": {
+      "font": "sans",
+      "size": 11,
+      "lineHeight": 14,
+      "weight": 600,
+      "tracking": 0.6
+    },
+    "mono": {
+      "font": "mono",
+      "size": 14,
+      "lineHeight": 20,
+      "weight": 500,
+      "tabular": true
+    },
+    "code": {
+      "font": "mono",
+      "size": 20,
+      "lineHeight": 26,
+      "weight": 600,
+      "tabular": true
+    },
+    "figure": {
+      "font": "sans",
+      "size": 24,
+      "lineHeight": 30,
+      "weight": 700,
+      "tracking": -0.4,
+      "tabular": true
+    },
+    "numeral": {
+      "font": "sans",
+      "size": 48,
+      "lineHeight": 52,
+      "weight": 700,
+      "tracking": -0.8,
+      "tabular": true
+    }
+  },
+  "shape": {
+    "control": 14,
+    "button": 14,
+    "container": 18,
+    "sheet": 28,
+    "dialog": 24,
+    "pill": "full",
+    "indicator": 6
+  },
+  "space": {
+    "screenGutter": 16,
+    "sectionGap": 24,
+    "rowGap": 8,
+    "sheetInset": 20,
+    "cardInset": 16
+  },
+  "size": {
+    "touchMin": 48,
+    "rowComfortable": 56,
+    "rowCompact": 48,
+    "iconSm": 16,
+    "iconMd": 20,
+    "iconLg": 24
+  },
+  "motion": {
+    "durations": {
+      "instant": 90,
+      "fast": 150,
+      "base": 220,
+      "slow": 300,
+      "deliberate": 420
+    },
+    "easing": {
+      "standard": [
+        0.2,
+        0,
+        0,
+        1
+      ],
+      "enter": [
+        0.05,
+        0.7,
+        0.1,
+        1
+      ],
+      "exit": [
+        0.3,
+        0,
+        0.8,
+        0.15
+      ]
+    },
+    "springs": {
+      "snappy": {
+        "damping": 0.9,
+        "stiffness": 700
+      },
+      "gentle": {
+        "damping": 1,
+        "stiffness": 380
+      },
+      "bouncy": {
+        "damping": 0.7,
+        "stiffness": 700
+      },
+      "drag": {
+        "damping": 0.84,
+        "stiffness": 1600
+      },
+      "enter": {
+        "stiffness": 1600
+      },
+      "color": {
+        "stiffness": 1400
+      }
+    },
+    "pressScale": 0.97
+  },
+  "style": {
+    "elevation": "borders",
+    "headerCase": "sentence"
+  }
+}

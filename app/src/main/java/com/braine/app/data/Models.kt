@@ -1,16 +1,21 @@
 package com.braine.app.data
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import com.braine.app.ui.theme.BrainColors
+import com.muthukumar.weave.Weave
 
-enum class Skill(val label: String, val color: Color) {
-    WORKING_MEMORY("Working Memory", BrainColors.Violet),
-    SHORT_TERM("Short-term Memory", BrainColors.Teal),
-    VISUAL("Visual Memory", BrainColors.Sky),
-    ATTENTION("Attention", BrainColors.Amber),
-    PROCESSING("Processing", BrainColors.Rose),
-    LOGIC("Logic", BrainColors.Lime),
+enum class Skill(val label: String, val paletteIndex: Int) {
+    WORKING_MEMORY("Working Memory", 2),
+    SHORT_TERM("Short-term Memory", 1),
+    VISUAL("Visual Memory", 0),
+    ATTENTION("Attention", 4),
+    PROCESSING("Processing", 3),
+    LOGIC("Logic", 5),
 }
+
+/** The skill's categorical colour from the Braine theme's palette. */
+@Composable
+fun Skill.color(): Color = Weave.colors.paletteColor(paletteIndex)
 
 enum class GameId(
     val title: String,

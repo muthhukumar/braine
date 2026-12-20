@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,8 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.braine.app.ui.theme.BrainColors
-import kotlinx.coroutines.delay
+import com.muthukumar.weave.Weave
 import kotlin.random.Random
 
 /** Corsi-style block tapping: repeat a growing sequence of flashed tiles. */
@@ -74,16 +72,17 @@ fun SequenceGame(session: GameSession) {
                 SeqPhase.DONE -> if (wrongTile == null) "Perfect!" else "Oops — that was the wrong tile"
             },
             color = when {
-                phase == SeqPhase.DONE && wrongTile != null -> BrainColors.Red
-                phase == SeqPhase.DONE -> BrainColors.Green
-                phase == SeqPhase.REPEAT -> BrainColors.Teal
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                phase == SeqPhase.DONE && wrongTile != null -> Weave.colors.dangerText
+                phase == SeqPhase.DONE -> Weave.colors.successText
+                phase == SeqPhase.REPEAT -> Weave.colors.paletteColor(1)
+                else -> Weave.colors.textSecondary
             },
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             TileGrid(
                 size = gridSize,
                 enabled = phase == SeqPhase.REPEAT,
+                litColor = Weave.colors.paletteColor(2),
                 stateOf = { idx ->
                     when {
                         idx == wrongTile -> TileState.WRONG
