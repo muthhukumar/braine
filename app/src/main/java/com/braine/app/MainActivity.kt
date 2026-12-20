@@ -115,11 +115,19 @@ private fun BraineContent(context: Context, repo: BrainRepository, state: BrainS
         when (route) {
             BraineRoute.Tabs -> WeaveScaffold(
                 topBar = {
-                    when (tab) {
-                        Tab.HOME -> WeaveTopBar("Braine", subtitle = greeting(), largeTitle = true)
-                        Tab.STATS -> WeaveTopBar("Progress", largeTitle = true)
-                        Tab.SETTINGS -> WeaveTopBar("Settings", largeTitle = true)
+                    // One top bar instance across tabs: the title and one-line subtitle keep the bar the
+                    // same height on every tab, so switching tabs never shifts or re-lays out the page.
+                    val title = when (tab) {
+                        Tab.HOME -> "Braine"
+                        Tab.STATS -> "Progress"
+                        Tab.SETTINGS -> "Settings"
                     }
+                    val subtitle = when (tab) {
+                        Tab.HOME -> greeting()
+                        Tab.STATS -> "Training at a glance"
+                        Tab.SETTINGS -> "App preferences"
+                    }
+                    WeaveTopBar(title, subtitle = subtitle, largeTitle = true)
                 },
                 bottomBar = {
                     WeaveNavBar(

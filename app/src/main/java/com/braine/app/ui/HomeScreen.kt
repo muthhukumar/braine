@@ -1,15 +1,14 @@
 package com.braine.app.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,7 +20,6 @@ import com.muthukumar.weave.Weave
 import com.muthukumar.weave.components.WeaveButton
 import com.muthukumar.weave.components.WeaveButtonSize
 import com.muthukumar.weave.components.WeaveCard
-import com.muthukumar.weave.components.WeaveGroup
 import com.muthukumar.weave.components.WeaveIcon
 import com.muthukumar.weave.components.WeaveListRow
 import com.muthukumar.weave.components.WeaveProgressRing
@@ -29,6 +27,7 @@ import com.muthukumar.weave.components.WeaveSectionHeader
 import com.muthukumar.weave.components.WeaveStat
 import com.muthukumar.weave.components.WeaveStatRow
 import com.muthukumar.weave.components.WeaveText
+import com.muthukumar.weave.components.weaveGroup
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -40,47 +39,47 @@ fun HomeScreen(state: BrainState, onOpenGame: (GameId) -> Unit) {
     val workout = state.dailyWorkout(today)
     val remaining = GameId.entries.filter { it !in workout }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Weave.space.screenGutter)
-            .padding(top = Weave.space.space2, bottom = Weave.space.space6),
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = Weave.space.screenGutter,
+            end = Weave.space.screenGutter,
+            top = Weave.space.space2,
+            bottom = Weave.space.space6,
+        ),
     ) {
-        TodayCard(state, todaySessions, workout, playedToday, onOpenGame)
-        WeaveSectionHeader(
-            "Today's workout",
-            trailing = {
-                WeaveText(
-                    "${workout.count { it in playedToday }}/${workout.size} done",
-                    style = Weave.type.caption,
-                    color = Weave.colors.textSecondary,
-                )
-            },
-        )
-        WeaveGroup {
-            workout.forEach { g ->
-                item(key = g.name) {
-                    GameRow(g, state, done = g in playedToday, onClick = { onOpenGame(g) })
-                }
-            }
+        item(key = "today") {
+            TodayCard(state, todaySessions, workout, playedToday, onOpenGame)
         }
-        WeaveSectionHeader(
-            "All games",
-            trailing = {
-                WeaveText(
-                    "${remaining.size} games",
-                    style = Weave.type.caption,
-                    color = Weave.colors.textSecondary,
-                )
-            },
-        )
-        WeaveGroup {
-            remaining.forEach { g ->
-                item(key = g.name) {
-                    GameRow(g, state, done = false, onClick = { onOpenGame(g) })
-                }
-            }
+        item(key = "workout-header") {
+            WeaveSectionHeader(
+                "Today's workout",
+                trailing = {
+                    WeaveText(
+                        "${workout.count { it in playedToday }}/${workout.size} done",
+                        style = Weave.type.caption,
+                        color = Weave.colors.textSecondary,
+                    )
+                },
+            )
+        }
+        weaveGroup(key = "workout", items = workout, itemKey = { it.name }) { g ->
+            GameRow(g, state, done = g in playedToday, onClick = { onOpenGame(g) })
+        }
+        item(key = "all-header") {
+            WeaveSectionHeader(
+                "All games",
+                trailing = {
+                    WeaveText(
+                        "${remaining.size} games",
+                        style = Weave.type.caption,
+                        color = Weave.colors.textSecondary,
+                    )
+                },
+            )
+        }
+        weaveGroup(key = "all", items = remaining, itemKey = { it.name }) { g ->
+            GameRow(g, state, done = false, onClick = { onOpenGame(g) })
         }
     }
 }
