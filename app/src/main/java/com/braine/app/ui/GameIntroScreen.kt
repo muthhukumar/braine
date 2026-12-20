@@ -2,6 +2,7 @@ package com.braine.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,6 @@ import com.muthukumar.weave.components.WeaveCard
 import com.muthukumar.weave.components.WeaveScaffold
 import com.muthukumar.weave.components.WeaveSectionHeader
 import com.muthukumar.weave.components.WeaveSegmented
-import com.muthukumar.weave.components.WeaveStat
-import com.muthukumar.weave.components.WeaveStatRow
 import com.muthukumar.weave.components.WeaveText
 import com.muthukumar.weave.components.WeaveTopBar
 
@@ -83,13 +82,22 @@ fun GameIntroScreen(
                 )
             }
             Spacer(Modifier.height(Weave.space.space4))
-            WeaveStatRow(
-                listOf(
-                    WeaveStat("Best score", formatScore(st.bestScore.toLong())),
-                    WeaveStat("Best level", if (st.bestLevel == 0) "–" else "${st.bestLevel}"),
-                    WeaveStat("Played", "${st.plays}"),
-                ),
-            )
+            WeaveCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth()) {
+                    RecordCell(
+                        "Best score", formatScore(st.bestScore.toLong()), Modifier.weight(1f),
+                        icon = Weave.icons.target, tint = Weave.colors.accentText,
+                    )
+                    RecordCell(
+                        "Best level", if (st.bestLevel == 0) "–" else "${st.bestLevel}", Modifier.weight(1f),
+                        icon = Weave.icons.layers, tint = Weave.colors.accentText,
+                    )
+                    RecordCell(
+                        "Played", "${st.plays}", Modifier.weight(1f),
+                        icon = Weave.icons.history, tint = Weave.colors.accentText,
+                    )
+                }
+            }
 
             WeaveSectionHeader("Difficulty", modifier = Modifier.fillMaxWidth())
             WeaveSegmented(

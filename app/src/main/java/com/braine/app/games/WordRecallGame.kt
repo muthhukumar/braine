@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,13 +23,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.muthukumar.weave.Weave
+import com.muthukumar.weave.WeaveSurface
 import com.muthukumar.weave.components.WeaveButton
 import com.muthukumar.weave.components.WeaveButtonSize
-import com.muthukumar.weave.components.WeaveBadge
 import com.muthukumar.weave.components.WeaveChip
+import com.muthukumar.weave.components.WeaveIcon
 import com.muthukumar.weave.components.WeaveText
-import com.muthukumar.weave.components.WeaveTone
 
 /** Show a list of words one at a time, then pick them out from a mix with distractors. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -114,17 +117,21 @@ fun WordRecallGame(session: GameSession) {
                     verticalArrangement = Arrangement.spacedBy(Weave.space.space2),
                 ) {
                     if (phase == WrPhase.REVIEW) {
+                        // Review only the words that matter: what you got, what you missed, what you mispicked.
                         options.forEach { w ->
-                            key(w) {
-                                val isSel = w in selected
-                                val seen = w in words
-                                val (label, tone) = when {
-                                    isSel && seen -> "✓ $w" to WeaveTone.Success
-                                    isSel -> "✗ $w" to WeaveTone.Danger
-                                    seen -> "! $w" to WeaveTone.Warning
-                                    else -> w to WeaveTone.Neutral
+                            val seen = w in words
+                            val isSel = w in selected
+                            if (seen || isSel) {
+                                key(w) {
+                                    RecallReviewTile(
+                                        word = w,
+                                        mark = when {
+                                            isSel && seen -> RecallMark.CORRECT
+                                            isSel -> RecallMark.WRONG
+                                            else -> RecallMark.MISSED
+                                        },
+                                    )
                                 }
-                                WeaveBadge(label, tone = tone)
                             }
                         }
                     } else {
@@ -157,6 +164,56 @@ fun WordRecallGame(session: GameSession) {
 }
 
 private enum class WrPhase { READY, SHOW, PICK, REVIEW }
+
+private enum class RecallMark { CORRECT, WRONG, MISSED }
+
+/** A word marked up for the end-of-round review: icon + word on a status-tinted tile. */
+@Composable
+private fun RecallReviewTile(word: String, mark: RecallMark) {
+    val colors = Weave.colors
+    val ground = when (mark) {
+        RecallMark.CORRECT -> colors.successSubtle
+        RecallMark.WRONG -> colors.dangerSubtle
+        RecallMark.MISSED -> colors.warningSubtle
+    }
+    val border = when (mark) {
+        RecallMark.CORRECT -> colors.success
+        RecallMark.WRONG -> colors.danger
+        RecallMark.MISSED -> colors.warning
+    }
+    val ink = when (mark) {
+        RecallMark.CORRECT -> colors.successText
+        RecallMark.WRONG -> colors.dangerText
+        RecallMark.MISSED -> colors.warningText
+    }
+    val icon = when (mark) {
+        RecallMark.CORRECT -> Weave.icons.check
+        RecallMark.WRONG -> Weave.icons.close
+        RecallMark.MISSED -> Weave.icons.warning
+    }
+    val description = when (mark) {
+        RecallMark.CORRECT -> "Correct: $word"
+        RecallMark.WRONG -> "Picked but not shown: $word"
+        RecallMark.MISSED -> "Missed: $word"
+    }
+    WeaveSurface(
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        shape = Weave.shapes.control,
+        ground = ground,
+        contentColor = ink,
+        border = border,
+        borderWidth = Weave.stroke.hairline,
+    ) {
+        Row(
+            Modifier.padding(horizontal = Weave.space.space3, vertical = Weave.space.space2),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Weave.space.space1),
+        ) {
+            WeaveIcon(icon, contentDescription = null, tint = ink, size = Weave.size.iconSm)
+            WeaveText(word, style = Weave.type.label, color = ink)
+        }
+    }
+}
 
 private val WORDS = listOf(
     "apple", "river", "candle", "tiger", "window", "pencil", "garden", "rocket", "mirror", "bottle",

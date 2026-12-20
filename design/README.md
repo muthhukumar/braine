@@ -24,24 +24,35 @@ each session feel worth starting.
 
 ## Structure
 
-- **Three tabs** in one `WeaveScaffold`: **Train** (a Today card with the goal ring, streak/points
-  and one primary `Start today's workout` / `Play <game> again` action; then today's workout and all
-  16 games as grouped rows with skill-coloured meta), **Progress** (streaks, 14-day bar chart,
-  10-week heatmap, skill levels, per-game stats), and **Settings** (daily goal, haptics, reminder +
-  time slider, reset progress, version). `WeaveNavBar` + `WeaveTabScreens` keep each tab's scroll
-  and state.
+- **Three tabs** in one `WeaveScaffold`: **Train** (a Today card with the goal ring, tinted
+  Streak / Points-today metric tiles and one primary `Start today's workout` / `Play <game> again`
+  action; then today's workout and all 16 games as grouped rows with skill-coloured meta),
+  **Progress** (a 2×2 record card, 14-day bar chart, 10-week heatmap, per-skill segmented level
+  meters, and a two-column grid of game stat cards with mini score sparklines), and **Settings**
+  (daily goal, haptics, reminder + time slider, reset progress, version). `WeaveNavBar` +
+  `WeaveTabScreens` keep each tab's scroll and state.
 - **Pushed stack** via `WeaveScreens`: Intro (large emoji tile, title and tagline, how to play
-  card, stats, difficulty segmented control, Start / Skip ahead) → Play → Result (a trophy card
-  with the emoji, score numeral and NEW BEST badge, then level/accuracy/streak, Play again / Back to
-  home). Intro is replaced by Play and Play by Result, so Back from Result lands on the tabs.
+  card, a three-cell record card, difficulty segmented control, Start / Skip ahead) → Play → Result
+  (a trophy card with the emoji, score numeral and an accent "New personal best" tag, two result
+  tiles for level/accuracy, a streak + daily-goal strip, Play again / Back to home). Intro is
+  replaced by Play and Play by Result, so Back from Result lands on the tabs.
 - **One primary action per screen:** Start on Intro, Submit/Check/Done/MATCH/OK in a game, Play
   again on Result. Secondary actions are outlined; quitting/replacing a session and resetting
   progress confirm in `WeaveDialog`.
 - **Standard controls** are Weave components with their standard sizes and behaviour — `WeaveButton`
   (Small 32 / Medium 44 / Large 52; stacked full-width actions share Large), `WeaveKeypad` for every
   digit pad, `WeaveChip` for word choices, `WeaveSegmented` for difficulty, `WeaveDialog` for
-  confirmations, `WeaveScaffold` + `WeaveTopBar` for the game host. No app-local button, keypad or
-  chip wrappers.
+  confirmations, `WeaveIconButton` for close/back, `WeaveScaffold` for insets. No app-local
+  button, keypad or chip wrappers.
+- **Fit over forcing:** Weave components are the default, not a mandate. Where a stock component
+  would make the screen worse for Braine's context, that piece is shaped for Braine from Weave
+  tokens and Layer 0 primitives (`WeaveSurface`, `WeaveText`, `WeaveIcon`, `WeaveAction`,
+  `WeaveIndication`): the in-game HUD (close, game + level, hearts, score) instead of a generic top
+  bar; Color Clash answer tiles with colour dots and right/wrong borders; Word Recall review tiles
+  with check/close/warning icons; the Progress record cell grid, skill level meters, game stat
+  cards and Home/Result/Intro summary blocks. Charts, heatmaps, sparks, keypad, chips, buttons,
+  steppers, switches, sliders, segmented controls, dialogs and settings rows stay real Weave
+  components.
 - **Games** keep their domain boards as custom UI, built to Weave conventions: `WeaveSurface` with
   `WeaveAction`/`WeaveIndication` (press scale, wash, focus), `Weave.space` spacing and
   `screenGutter`, `Weave.size.touchMin` targets, `Weave.shapes`, `Weave.type` roles,

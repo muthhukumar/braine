@@ -1,9 +1,12 @@
 package com.braine.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +27,6 @@ import com.muthukumar.weave.components.WeaveIcon
 import com.muthukumar.weave.components.WeaveListRow
 import com.muthukumar.weave.components.WeaveProgressRing
 import com.muthukumar.weave.components.WeaveSectionHeader
-import com.muthukumar.weave.components.WeaveStat
-import com.muthukumar.weave.components.WeaveStatRow
 import com.muthukumar.weave.components.WeaveText
 import com.muthukumar.weave.components.weaveGroup
 import java.time.LocalDate
@@ -142,13 +143,25 @@ private fun TodayCard(
             }
         }
         Spacer(Modifier.height(Weave.space.space4))
-        WeaveStatRow(
-            listOf(
-                WeaveStat("Streak", if (streak == 1) "1 day" else "$streak days"),
-                WeaveStat("Points today", formatScore(todaySessions.sumOf { it.score }.toLong())),
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(Weave.space.space2),
+        ) {
+            MetricTile(
+                "Streak",
+                if (streak == 1) "1 day" else "$streak days",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                icon = Weave.icons.flame,
+                tint = Weave.colors.warningText,
+            )
+            MetricTile(
+                "Points today",
+                formatScore(todaySessions.sumOf { it.score }.toLong()),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                icon = Weave.icons.sparkles,
+                tint = Weave.colors.accentText,
+            )
+        }
         Spacer(Modifier.height(Weave.space.space4))
         WeaveButton(
             text = if (next in playedToday) "Play ${next.title} again" else "Start today's workout",

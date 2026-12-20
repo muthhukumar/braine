@@ -3,8 +3,10 @@ package com.braine.app.games
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,8 +24,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.muthukumar.weave.Weave
 import com.muthukumar.weave.components.WeaveButton
 import com.muthukumar.weave.components.WeaveButtonSize
-import com.muthukumar.weave.components.WeaveStat
-import com.muthukumar.weave.components.WeaveStatRow
 import com.muthukumar.weave.components.WeaveText
 import kotlin.random.Random
 
@@ -117,14 +117,23 @@ fun NBackGame(session: GameSession) {
                             stateOf = { if (it == lit) TileState.LIT else TileState.IDLE },
                         )
                     } else {
-                        WeaveStatRow(
-                            listOf(
-                                WeaveStat("Hits", "$hits"),
-                                WeaveStat("Missed", "$misses"),
-                                WeaveStat("False taps", "$falseAlarms"),
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(Weave.space.space2),
+                        ) {
+                            GameStatTile(
+                                "Hits", "$hits", Weave.colors.successText, Weave.colors.successSubtle,
+                                Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            GameStatTile(
+                                "Missed", "$misses", Weave.colors.warningText, Weave.colors.warningSubtle,
+                                Modifier.weight(1f).fillMaxHeight(),
+                            )
+                            GameStatTile(
+                                "False taps", "$falseAlarms", Weave.colors.dangerText, Weave.colors.dangerSubtle,
+                                Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
                     }
                 }
             }
