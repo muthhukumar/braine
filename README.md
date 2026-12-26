@@ -67,7 +67,7 @@ To build against the local Weave checkout instead of the published packages, set
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug -PnoBump
-~/kit/scripts/emu install app/build/outputs/apk/debug/app-debug.apk
+kit emu install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Release builds are signed with `braine-release.keystore` (via the git-ignored
