@@ -63,11 +63,11 @@ Android app ──► Weave (design system) ──► local storage on the devic
 To build against the local Weave checkout instead of the published packages, set
 `weave.local=true` in `local.properties` (the default `weave.dir` is `../weave`).
 
-## Build and install
+## Build and run
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:assembleDebug -PnoBump
-kit emu install app/build/outputs/apk/debug/app-debug.apk
+kit emu launch app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Release builds are signed with `braine-release.keystore` (via the git-ignored
