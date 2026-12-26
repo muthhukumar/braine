@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">Braine</string>
+    <string name="augur_permission_label">Braine for Augur</string>
+    <string name="augur_permission_description">Lets Augur show today’s game and open Braine ready to play.</string>
+    <string name="augur_cert" translatable="false">8a3248740fa547c719142023ef6aabaeed4d4a95dbe95d482e2f2d75759e5cfc</string>
 </resources>

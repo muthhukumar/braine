@@ -14,6 +14,7 @@ data class Settings(
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 20,
     val dailyGoal: Int = 3,
+    val difficulty: Difficulty = Difficulty.NORMAL,
 )
 
 data class BrainState(
@@ -123,6 +124,7 @@ class BrainRepository(context: Context) {
             put("reminder", state.settings.reminderEnabled)
             put("hour", state.settings.reminderHour)
             put("goal", state.settings.dailyGoal)
+            put("difficulty", state.settings.difficulty.name)
         })
         prefs.edit().putString(KEY, root.toString()).apply()
     }
@@ -154,17 +156,21 @@ class BrainRepository(context: Context) {
                 }
             }
             val so = root.optJSONObject("settings")
+            val rememberedDifficulty = so?.let { enumOrNull<Difficulty>(it.optString("difficulty")) }
+                ?: sessions.lastOrNull()?.difficulty
+                ?: Difficulty.NORMAL
             BrainState(
                 sessions = sessions,
                 stats = stats,
                 lastPlayedDay = root.optLong("lastPlayedDay", -1),
                 streak = root.optInt("streak"),
                 longestStreak = root.optInt("longestStreak"),
-                settings = if (so == null) Settings() else Settings(
+                settings = if (so == null) Settings(difficulty = rememberedDifficulty) else Settings(
                     haptics = so.optBoolean("haptics", true),
                     reminderEnabled = so.optBoolean("reminder", false),
                     reminderHour = so.optInt("hour", 20),
                     dailyGoal = so.optInt("goal", 3),
+                    difficulty = rememberedDifficulty,
                 ),
             )
         } catch (e: Exception) {

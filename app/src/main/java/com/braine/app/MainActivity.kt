@@ -3,6 +3,7 @@ package com.braine.app
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.braine.app.augur.AugurAnswers
+import com.braine.app.augur.PlayOpen
 import com.braine.app.data.BrainRepository
 import com.braine.app.data.BrainState
 import com.braine.app.data.Difficulty
@@ -57,12 +61,38 @@ sealed interface BraineRoute : java.io.Serializable {
 enum class Tab { HOME, STATS, SETTINGS }
 
 class MainActivity : ComponentActivity() {
+    private var playRequest by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // A saved state means this is a recreation: only a request not yet consumed comes back, never the intent.
+        playRequest = if (savedInstanceState == null) intent?.getStringExtra(EXTRA_PLAY)
+        else savedInstanceState.getString(STATE_PLAY)
         setContent {
-            BraineApp()
+            BraineApp(playRequest, onPlayRequestHandled = { playRequest = null })
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        offerPlay(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        playRequest?.let { outState.putString(STATE_PLAY, it) }
+    }
+
+    private fun offerPlay(intent: Intent?) {
+        val game = intent?.getStringExtra(EXTRA_PLAY) ?: return
+        playRequest = game
+    }
+
+    companion object {
+        private const val EXTRA_PLAY = "play"
+        private const val STATE_PLAY = "augur_play"
     }
 }
 
@@ -82,21 +112,27 @@ private fun SystemBarsFollowMode() {
 }
 
 @Composable
-fun BraineApp() {
+fun BraineApp(playRequest: String? = null, onPlayRequestHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val repo = remember { BrainRepository.get(context) }
     val state by repo.state.collectAsStateWithLifecycle()
     BraineTheme(hapticsEnabled = state.settings.haptics) {
         SystemBarsFollowMode()
-        BraineContent(context, repo, state)
+        BraineContent(context, repo, state, playRequest, onPlayRequestHandled)
     }
 }
 
 @Composable
-private fun BraineContent(context: Context, repo: BrainRepository, state: BrainState) {
+private fun BraineContent(
+    context: Context,
+    repo: BrainRepository,
+    state: BrainState,
+    playRequest: String?,
+    onPlayRequestHandled: () -> Unit,
+) {
     val screens = rememberWeaveScreensState<BraineRoute>(BraineRoute.Tabs)
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    var difficulty by rememberSaveable { mutableStateOf(Difficulty.NORMAL) }
+    var difficulty by rememberSaveable { mutableStateOf(state.settings.difficulty) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
     }
@@ -109,6 +145,28 @@ private fun BraineContent(context: Context, repo: BrainRepository, state: BrainS
     fun replaceTop(route: BraineRoute) {
         screens.pop()
         screens.push(route)
+    }
+
+    fun openFromTabs(route: BraineRoute) {
+        if (screens.current != BraineRoute.Tabs) screens.reset(BraineRoute.Tabs)
+        screens.push(route)
+    }
+
+    // A `play` extra from Augur is consumed once per intent; rotation and returning later don't replay it.
+    LaunchedEffect(playRequest) {
+        val name = playRequest ?: return@LaunchedEffect
+        onPlayRequestHandled()
+        val open = AugurAnswers().playOpen(
+            name = name,
+            state = state,
+            playing = screens.current is BraineRoute.Play,
+            lastDifficulty = state.settings.difficulty,
+        )
+        when (open) {
+            PlayOpen.None -> Unit
+            is PlayOpen.Intro -> openFromTabs(BraineRoute.Intro(open.game))
+            is PlayOpen.Play -> openFromTabs(BraineRoute.Play(open.game, open.difficulty, open.level))
+        }
     }
 
     WeaveScreens(screens) { route ->
@@ -168,7 +226,12 @@ private fun BraineContent(context: Context, repo: BrainRepository, state: BrainS
                 state = state,
                 difficulty = difficulty,
                 onDifficulty = { difficulty = it },
-                onStart = { lvl -> replaceTop(BraineRoute.Play(route.game, difficulty, lvl)) },
+                onStart = { lvl ->
+                    if (state.settings.difficulty != difficulty) {
+                        repo.updateSettings { it.copy(difficulty = difficulty) }
+                    }
+                    replaceTop(BraineRoute.Play(route.game, difficulty, lvl))
+                },
                 onBack = { screens.pop() },
             )
 
