@@ -51,11 +51,14 @@ object Reminder {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val streak = state.currentStreak
-        val text = if (streak > 0) "Don't lose your $streak-day streak — a quick game keeps it alive."
-        else "A few minutes of brain training today makes a difference."
+        val text = when (streak) {
+            0 -> "One game takes a few minutes."
+            1 -> "You played yesterday. One game makes it two days in a row."
+            else -> "$streak days in a row so far. One game keeps it going."
+        }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Time to train your brain 🧠")
+            .setContentTitle("Your cards are on the table")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)

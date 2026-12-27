@@ -1,5 +1,7 @@
 package com.braine.app.games
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,9 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,52 +23,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.WeaveAction
-import com.muthukumar.weave.WeaveIndication
-import com.muthukumar.weave.WeaveSurface
-import com.muthukumar.weave.components.WeaveIcon
-import com.muthukumar.weave.components.WeaveText
+import androidx.compose.ui.unit.dp
+import com.braine.app.logic.Clash
+import com.braine.app.logic.nextClash
+import com.braine.app.table.Colors
+import com.braine.app.table.Piece
+import com.braine.app.table.Type
+import com.braine.app.table.Words
 import kotlinx.coroutines.delay
-import kotlin.random.Random
 
-private data class InkColor(val name: String, val color: Color)
+private const val REVIEW_MS = 1100L
+
+private enum class Ink(val label: String, val color: Color) {
+    RED("RED", Color(0xFFE5484D)),
+    BLUE("BLUE", Color(0xFF5B9BF0)),
+    GREEN("GREEN", Color(0xFF4FB36F)),
+    YELLOW("YELLOW", Color(0xFFF2C438)),
+    PURPLE("PURPLE", Color(0xFFA97BE0)),
+    ORANGE("ORANGE", Color(0xFFF08A3C)),
+}
 
 /** Stroop test with a rule switch (ink vs. word) from level 5. */
 @Composable
 fun StroopGame(session: GameSession) {
-    val inks = listOf(
-        InkColor("RED", Weave.colors.paletteColor(6)),
-        InkColor("BLUE", Weave.colors.paletteColor(0)),
-        InkColor("GREEN", Weave.colors.paletteColor(5)),
-        InkColor("YELLOW", Weave.colors.paletteColor(4)),
-        InkColor("PURPLE", Weave.colors.paletteColor(2)),
-        InkColor("ORANGE", lerp(Weave.colors.paletteColor(4), Weave.colors.paletteColor(6), 0.5f)),
-    )
-    val haptics = Weave.haptics
     var round by remember { mutableIntStateOf(0) }
-    var palette by remember { mutableStateOf(inks.take(3)) }
-    var word by remember { mutableStateOf(inks[0]) }
-    var ink by remember { mutableStateOf(inks[1]) }
-    var ruleWord by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf<InkColor?>(null) }
+    var colours by remember { mutableIntStateOf(coloursAt(session.level)) }
+    var clash by remember { mutableStateOf<Clash?>(null) }
+    var picked by remember { mutableStateOf<Int?>(null) }
     var timeLeft by remember { mutableFloatStateOf(1f) }
     var result by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(round) {
+        if (round == 0) session.delayPlay(1300) // time to read the rule before the clock starts
         val level = session.level
-        val count = when {
-            level <= 2 -> 3
-            level <= 5 -> 4
-            level <= 8 -> 5
-            else -> 6
-        }
-        palette = inks.take(count)
-        word = palette.random()
-        ink = if (Random.nextFloat() < 0.75f) palette.filter { it != word }.random() else word
-        ruleWord = level >= 5 && Random.nextFloat() < 0.3f
+        colours = coloursAt(level)
+        clash = nextClash(colours, switches = level >= 5, previous = clash)
         picked = null
         result = null
         val limit = session.t((3600 - level * 140L).coerceAtLeast(1300))
@@ -79,7 +72,7 @@ fun StroopGame(session: GameSession) {
             timeLeft = 1f - elapsed.toFloat() / limit
             if (elapsed >= limit) {
                 result = false
-                session.fail()
+                session.fail(REVIEW_MS)
                 break
             }
             delay(30)
@@ -88,109 +81,68 @@ fun StroopGame(session: GameSession) {
 
     LaunchedEffect(result) {
         if (result != null && !session.isOver) {
-            session.delayPlay(if (result == true) 250 else 900)
+            session.delayPlay(if (result == true) 250 else REVIEW_MS)
             round++
         }
     }
 
+    val now = clash
+    val target = now?.let { if (it.byWord) it.word else it.ink }
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(Weave.space.space2))
-        TimerBar(timeLeft)
-        PhaseLabel(
-            if (ruleWord) "Tap what the WORD says" else "Tap the INK colour",
-            color = if (ruleWord) Weave.colors.warningText else Weave.colors.textSecondary,
-        )
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                WeaveText(
-                    word.name,
-                    style = Weave.type.numeral,
-                    color = ink.color,
-                )
-                Spacer(Modifier.height(Weave.space.space3))
-                Box(Modifier.height(Weave.size.iconXl), contentAlignment = Alignment.Center) {
-                    if (result != null) {
-                        WeaveIcon(
-                            if (result == true) Weave.icons.check else Weave.icons.close,
-                            contentDescription = if (result == true) "Correct" else "Wrong",
-                            tint = if (result == true) Weave.colors.success else Weave.colors.danger,
-                            size = Weave.size.iconXl,
-                        )
-                    }
-                }
-            }
+        when {
+            now == null -> Say("Tap the ink", "The colour it's printed in, not what it says")
+            result == false -> Say(if (picked == null) "Too slow" else "Not that one", "It was ${Ink.entries[target!!].label}", Tone.BAD)
+            now.byWord -> Say("Tap the word", "What it says, this time", Tone.TURN)
+            else -> Say("Tap the ink", "Not what it says")
         }
-        val active = result == null
-        val target = if (ruleWord) word else ink
-        palette.chunked(2).forEach { row ->
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = Weave.space.space1),
-                horizontalArrangement = Arrangement.spacedBy(Weave.space.space2),
-            ) {
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-                row.forEach { c ->
-                    val verdict = when {
-                        result == null -> null
-                        c == target -> true
-                        c == picked -> false
-                        else -> null
-                    }
-                    val ground = when (verdict) {
-                        true -> Weave.colors.successSubtle
-                        false -> Weave.colors.dangerSubtle
-                        null -> Weave.colors.surfaceRaised
-                    }
-                    val border = when (verdict) {
-                        true -> Weave.colors.success
-                        false -> Weave.colors.danger
-                        null -> Weave.colors.border
-                    }
-                    val inkColor = when {
-                        result == null -> Weave.colors.text
-                        verdict == true -> Weave.colors.successText
-                        verdict == false -> Weave.colors.dangerText
-                        else -> Weave.colors.textTertiary
-                    }
-                    WeaveSurface(
-                        action = WeaveAction.Click(
+        TimerBar(timeLeft, Modifier.padding(horizontal = 8.dp))
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(300.dp, 150.dp).shadow(7.dp, RoundedCornerShape(16.dp))
+                    .background(Color(0xFF14110E), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) { if (now != null) Words(Ink.entries[now.word].label, Type.print(54f), color = Ink.entries[now.ink].color, maxLines = 1) }
+        }
+        Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Ink.entries.take(colours).chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                    row.forEach { c ->
+                        val over = result != null
+                        Piece(
+                            Modifier.weight(if (row.size == 1) 2f else 1f).height(64.dp),
+                            face = if (over && c.ordinal == picked && result == false) Color(0xFFE9B6B0) else Colors.card,
+                            down = c.ordinal == picked,
+                            ring = if (over && c.ordinal == target) Colors.gold else Color.Unspecified,
+                            enabled = now != null && !over,
                             onClick = {
-                                haptics.tick()
-                                picked = c
-                                val ok = c == target
-                                result = ok
-                                if (ok) session.success(points = 4, advanceAfter = 3) else session.fail()
+                                if (result == null) {
+                                    picked = c.ordinal
+                                    val ok = c.ordinal == target
+                                    result = ok
+                                    if (ok) session.success(points = 4, advanceAfter = 3) else session.fail(REVIEW_MS)
+                                }
                             },
-                            label = c.name,
-                        ),
-                        indication = WeaveIndication.PressScale,
-                        enabled = active,
-                        modifier = Modifier
-                            .weight(if (row.size == 1) 2f else 1f)
-                            .heightIn(min = Weave.size.controlLg + Weave.space.space2),
-                        shape = Weave.shapes.control,
-                        ground = ground,
-                        contentColor = inkColor,
-                        border = border,
-                        borderWidth = if (verdict != null) Weave.stroke.emphasis else Weave.stroke.hairline,
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = Weave.space.space2, vertical = Weave.space.space2),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Weave.space.space2),
                         ) {
-                            WeaveSurface(
-                                Modifier.size(Weave.space.space4),
-                                shape = Weave.shapes.round,
-                                ground = c.color,
-                            ) {}
-                            WeaveText(c.name, style = Weave.type.titleSmall, maxLines = 1)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Canvas(Modifier.size(20.dp)) {
+                                    drawCircle(Color(0x59000000))
+                                    drawCircle(c.color, size.width * 0.45f)
+                                }
+                                Words(c.label, Type.print(19f), color = Colors.ink, maxLines = 1)
+                            }
                         }
                     }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        Spacer(Modifier.height(Weave.space.space6))
     }
+}
+
+private fun coloursAt(level: Int) = when {
+    level <= 2 -> 3
+    level <= 5 -> 4
+    level <= 8 -> 5
+    else -> 6
 }

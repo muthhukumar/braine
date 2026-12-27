@@ -1,11 +1,13 @@
 package com.braine.app.games
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,33 +18,46 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.components.WeaveButton
-import com.muthukumar.weave.components.WeaveButtonSize
-import com.muthukumar.weave.components.WeaveKeypad
-import com.muthukumar.weave.components.WeaveText
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.braine.app.table.BlankCard
+import com.braine.app.table.Colors
+import com.braine.app.table.NumberPad
+import com.braine.app.table.Piece
+import com.braine.app.table.Type
+import com.braine.app.table.Words
+import com.braine.app.table.suit
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
+private const val REVIEW_MS = 1700L
+
 /**
- * Timed arithmetic. Problems grow from single-digit sums to multi-step expressions.
- * From level 6 the problem vanishes after a moment, so it must be held in working memory.
+ * Timed arithmetic. The right answer counts the moment it is typed; a wrong one of the same length
+ * is wiped, and only costs the time. From level 6 the problem vanishes after a moment.
  */
 @Composable
 fun MentalMathGame(session: GameSession) {
     var round by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf(Problem("", 0)) }
     var input by remember { mutableStateOf("") }
+    var ready by remember { mutableStateOf(false) }
     var hidden by remember { mutableStateOf(false) }
+    var wiped by remember { mutableStateOf(false) }
     var timeLeft by remember { mutableFloatStateOf(1f) }
     var result by remember { mutableStateOf<Boolean?>(null) }
 
     LaunchedEffect(round) {
+        if (round == 0) session.delayPlay(1100) // time to find the keys before the clock starts
         val level = session.level
-        problem = makeProblem(level)
+        var next = makeProblem(level)
+        while (next.text == problem.text) next = makeProblem(level)
+        problem = next
         input = ""
         hidden = false
+        wiped = false
         result = null
+        ready = true
         val limit = session.t((12000 - level * 450L).coerceAtLeast(5500))
         val hideAfter = if (level >= 6) session.t((3200 - (level - 6) * 150L).coerceAtLeast(1500)) else Long.MAX_VALUE
         var elapsed = 0L
@@ -55,7 +70,7 @@ fun MentalMathGame(session: GameSession) {
             if (elapsed >= hideAfter) hidden = true
             if (elapsed >= limit) {
                 result = false
-                session.fail()
+                session.fail(REVIEW_MS)
                 break
             }
             delay(50)
@@ -64,63 +79,72 @@ fun MentalMathGame(session: GameSession) {
 
     LaunchedEffect(result) {
         if (result != null && !session.isOver) {
-            session.delayPlay(if (result == true) 450 else 1500)
+            session.delayPlay(if (result == true) 420 else REVIEW_MS)
             round++
         }
     }
 
-    fun submit() {
-        if (result != null || input.isEmpty()) return
-        val ok = input.toIntOrNull() == problem.answer
-        result = ok
-        if (ok) session.success(points = 6, advanceAfter = 2) else session.fail()
+    fun type(digit: Char) {
+        if (!ready || result != null) return
+        wiped = false
+        input += digit
+        val answer = "${problem.answer}"
+        when {
+            input == answer -> {
+                result = true
+                session.success(points = 6, advanceAfter = 2)
+            }
+            input.length >= answer.length -> {
+                input = ""
+                wiped = true
+                session.answer(right = false)
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(Weave.space.space2))
-        TimerBar(timeLeft)
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                WeaveText(
+        when {
+            !ready -> Say("Get ready", "It counts the moment it's right")
+            result == true -> Say("Right", "", Tone.GOOD)
+            result == false -> Say("It was ${problem.answer}", "", Tone.BAD)
+            wiped -> Say("Not that", "Try again, the clock is running", Tone.BAD)
+            hidden -> Say("Hold it in mind", "", Tone.TURN)
+            else -> Say("Work it out", "", Tone.TURN)
+        }
+        TimerBar(timeLeft, Modifier.padding(horizontal = 8.dp))
+        Column(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            BlankCard(300.dp, session.game.skill.suit.ink, height = 104.dp) {
+                Words(
                     when {
-                        result == false -> "${problem.text} = ${problem.answer}"
-                        hidden -> "? ? ?"
+                        !ready -> ""
+                        hidden && result == null -> "?"
                         else -> problem.text
                     },
-                    style = if (problem.text.length > 12) Weave.type.headline else Weave.type.numeral,
-                    color = when (result) {
-                        true -> Weave.colors.successText
-                        false -> Weave.colors.dangerText
-                        null -> if (hidden) Weave.colors.borderStrong else Weave.colors.text
-                    },
-                )
-                if (hidden && result == null) {
-                    WeaveText("Hold it in mind!", style = Weave.type.callout, color = Weave.colors.warningText)
-                }
-                Spacer(Modifier.height(Weave.space.space5))
-                WeaveText(
-                    input.ifEmpty { " " },
-                    style = Weave.type.numeral,
-                    color = Weave.colors.paletteColor(1),
+                    Type.print(if (problem.text.length > 13) 32f else 42f),
+                    color = if (result == false) Colors.red else Colors.ink, align = TextAlign.Center, maxLines = 1,
                 )
             }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) {
+                Words(input, Type.print(40f), color = Colors.gold)
+            }
         }
-        WeaveKeypad(
-            enabled = result == null,
-            modifier = Modifier.fillMaxWidth(),
-            onDigit = { if (input.length < 5) input += it },
+        NumberPad(
+            enabled = ready && result == null,
+            onDigit = ::type,
             onBackspace = { input = input.dropLast(1) },
+            modifier = Modifier.padding(bottom = 14.dp),
+            corner = { m ->
+                Piece(m, Colors.slot, Colors.clothDeep, enabled = ready && result == null, onClick = {
+                    result = false
+                    session.fail(REVIEW_MS)
+                }) { Words("Skip −♥", Type.text(15f)) }
+            },
         )
-        Spacer(Modifier.height(Weave.space.space2))
-        WeaveButton(
-            text = "Submit",
-            onClick = { submit() },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = result == null && input.isNotEmpty(),
-            size = WeaveButtonSize.Large,
-            fullWidth = true,
-        )
-        Spacer(Modifier.height(Weave.space.space5))
     }
 }
 

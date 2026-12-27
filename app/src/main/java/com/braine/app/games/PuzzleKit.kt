@@ -4,176 +4,131 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.components.WeaveButton
-import com.muthukumar.weave.components.WeaveButtonKind
-import com.muthukumar.weave.components.WeaveSpinner
-import com.muthukumar.weave.components.WeaveText
+import androidx.compose.ui.unit.dp
+import com.braine.app.logic.Moves
+import com.braine.app.table.Key
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** What a puzzle board is told about the round it's showing. */
 class PuzzleRound(
+    /** The player's work. Boards change it, and [PuzzleGame] notices when it is a solution. */
+    val moves: Moves,
     /** Show the answer instead of the player's work (after giving up). */
     val reveal: Boolean,
     /** Solved or revealed: the board stops taking input. */
     val locked: Boolean,
-    /** Call once the player's board is a valid solution. */
-    val onSolved: () -> Unit,
 )
 
 /**
- * Shared flow for the logic puzzles. Each level is one puzzle, built off the main thread by
- * [build]. Solving it levels up and scores more the faster it went (against [targetSeconds]);
- * giving up shows the answer and costs a life. "Clear" wipes the board.
+ * Shared flow for the logic puzzles. Each level is one puzzle, built off the main thread by [build].
+ * Solving it levels up and scores more the faster it went (against [targetSeconds]); giving up shows
+ * the answer and costs a chip. After either, the player looks as long as they like and then goes on
+ * or stops, because one puzzle is a whole game.
  */
 @Composable
 fun <P : Any> PuzzleGame(
     session: GameSession,
     build: (level: Int) -> P,
     targetSeconds: (P) -> Int,
-    hint: String,
+    goal: String,
+    rule: String,
+    start: (P) -> List<Int>,
+    solved: (P, List<Int>) -> Boolean,
     board: @Composable (puzzle: P, round: PuzzleRound) -> Unit,
 ) {
     var round by remember { mutableIntStateOf(0) }
-    var clears by remember { mutableIntStateOf(0) }
-    var solvedIn by remember { mutableStateOf<Int?>(null) }
-    var pendingPoints by remember { mutableIntStateOf(0) }
-    var revealed by remember { mutableStateOf(false) }
-    var seconds by remember { mutableIntStateOf(0) }
+    var puzzle by remember(round) { mutableStateOf<P?>(null) }
+    val moves = remember(puzzle) { puzzle?.let { Moves(start(it)) } }
+    var done by remember(round) { mutableStateOf(false) }
+    var revealed by remember(round) { mutableStateOf(false) }
+    var sure by remember(round) { mutableStateOf(false) }
+    var seconds by remember(round) { mutableIntStateOf(0) }
 
-    val puzzle by produceState<P?>(null, round) {
-        value = null
+    LaunchedEffect(round) {
         val level = session.level
-        value = withContext(Dispatchers.Default) { build(level) }
+        puzzle = withContext(Dispatchers.Default) { build(level) }
     }
 
-    LaunchedEffect(puzzle) {
-        seconds = 0
-        solvedIn = null
-        revealed = false
-        while (puzzle != null) {
+    LaunchedEffect(moves, revealed) {
+        val p = puzzle ?: return@LaunchedEffect
+        if (moves == null || revealed) return@LaunchedEffect
+        snapshotFlow { moves.cells }.first { solved(p, it) }
+        done = true
+        val target = session.t(targetSeconds(p) * 1000L) / 1000f
+        session.success(points = (30 - 20 * seconds / target).toInt().coerceIn(10, 30))
+    }
+
+    LaunchedEffect(moves, done, revealed) {
+        while (moves != null && !done && !revealed) {
             session.delayPlay(1000)
-            if (!session.paused && solvedIn == null && !revealed) seconds++
+            seconds++
         }
     }
 
-    // Move on after a short look at the finished (or revealed) board.
-    LaunchedEffect(solvedIn, revealed) {
-        if ((solvedIn != null || revealed) && !session.isOver) {
-            session.delayPlay(if (revealed) 2600 else 1400)
-            if (solvedIn != null && !session.isOver) {
-                // Award the solve as the next level opens, so the HUD does not show the new level over the old board.
-                session.success(points = pendingPoints)
-            }
-            clears = 0
-            round++
+    // Asking twice: one stray tap must not cost a chip. The question goes away by itself.
+    LaunchedEffect(sure) {
+        if (sure) {
+            delay(3000)
+            sure = false
         }
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         val p = puzzle
-        PhaseLabel(
-            when {
-                p == null -> "Building a puzzle…"
-                solvedIn != null -> "Solved in ${clock(solvedIn!!)}!"
-                revealed -> "Here's the answer"
-                else -> hint
-            },
-            color = when {
-                solvedIn != null -> Weave.colors.successText
-                revealed -> Weave.colors.dangerText
-                else -> Weave.colors.textSecondary
-            },
-        )
-        WeaveText(
-            clock(seconds),
-            style = Weave.type.mono,
-            color = if (p != null && seconds > targetSeconds(p)) Weave.colors.warningText else Weave.colors.textSecondary,
-        )
-        Spacer(Modifier.height(Weave.space.space3))
+        when {
+            p == null -> Say("Setting the board", rule)
+            done -> Say("Solved in ${clock(seconds)}", "Up to level ${session.level}", Tone.GOOD)
+            revealed -> Say("This was it", "Look as long as you like", Tone.BAD)
+            else -> Say(goal, "${clock(seconds)} · $rule")
+        }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (p == null) {
-                WeaveSpinner(color = Weave.colors.accent, size = Weave.space.space8)
-            } else key(round, clears, p) {
-                board(
-                    p,
-                    PuzzleRound(
-                        reveal = revealed,
-                        locked = revealed || solvedIn != null,
-                        onSolved = {
-                            if (solvedIn == null && !revealed) {
-                                solvedIn = seconds
-                                val target = session.t(targetSeconds(p) * 1000L) / 1000f
-                                pendingPoints = (30 - 20 * seconds / target).toInt().coerceIn(10, 30)
-                            }
-                        },
-                    ),
-                )
-            }
+            if (p == null || moves == null) Tray(Modifier.fillMaxWidth().aspectRatio(1f)) {}
+            else board(p, PuzzleRound(moves, revealed, locked = done || revealed))
         }
-        val active = p != null && solvedIn == null && !revealed
-        val giveUp = {
-            revealed = true
-            session.fail()
-        }
-        if (LocalDensity.current.fontScale >= 1.5f) {
-            Column(
-                Modifier.fillMaxWidth().padding(vertical = Weave.space.space4),
-                verticalArrangement = Arrangement.spacedBy(Weave.space.space2),
-            ) {
-                ClearButton(active, { clears++ }, Modifier.fillMaxWidth())
-                GiveUpButton(active, giveUp, Modifier.fillMaxWidth())
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = Weave.space.space4),
-                horizontalArrangement = Arrangement.spacedBy(Weave.space.space3),
-            ) {
-                ClearButton(active, { clears++ }, Modifier.weight(1f))
-                GiveUpButton(active, giveUp, Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            when {
+                session.isOver -> Key("See the score", { session.looking = false }, Modifier.weight(1f))
+                done || revealed -> {
+                    Key("Stop here", { session.quit() }, Modifier.weight(1f), size = 19f)
+                    Key("Next puzzle", {
+                        session.looking = false
+                        round++
+                    }, Modifier.weight(1.3f), size = 19f)
+                }
+                else -> {
+                    Key("Undo", { moves?.undo() }, Modifier.weight(1f), enabled = moves?.canUndo == true, size = 18f)
+                    Key("Clear", { moves?.clear() }, Modifier.weight(1f), enabled = moves?.canClear == true, size = 18f)
+                    Key(if (sure) "Sure? −♥" else "Give up", {
+                        if (sure) {
+                            revealed = true
+                            session.looking = true
+                            session.fail(reviewMs = 0)
+                        } else sure = true
+                    }, Modifier.weight(1.2f), enabled = p != null, size = 18f)
+                }
             }
         }
     }
-}
-
-@Composable
-private fun ClearButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    WeaveButton(
-        text = "Clear",
-        onClick = onClick,
-        modifier = modifier,
-        kind = WeaveButtonKind.Secondary,
-        enabled = enabled,
-    )
-}
-
-@Composable
-private fun GiveUpButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    WeaveButton(
-        text = "Give up (−1 ♥)",
-        onClick = onClick,
-        modifier = modifier,
-        kind = WeaveButtonKind.Secondary,
-        enabled = enabled,
-    )
 }
 
 private fun clock(s: Int) = "%d:%02d".format(s / 60, s % 60)

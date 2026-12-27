@@ -404,7 +404,9 @@ enum class Dir(val dr: Int, val dc: Int, val arrow: String) {
 
 /** Blind Path: start somewhere on a grid, follow [moves] in your head, tap where you end up. */
 class BlindPath(val n: Int, val start: Int, val moves: List<Dir>) {
-    val end: Int = moves.fold(start) { at, d -> (at / n + d.dr) * n + (at % n + d.dc) }
+    /** Every cell of the walk, from [start] to [end]. */
+    val cells: List<Int> = moves.runningFold(start) { at, d -> (at / n + d.dr) * n + (at % n + d.dc) }
+    val end: Int = cells.last()
 
     companion object {
         fun generate(n: Int, steps: Int, rnd: Random = Random): BlindPath {

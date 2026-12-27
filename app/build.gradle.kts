@@ -4,7 +4,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.weave.app) // Weave's app checks: no Weave lint rule switched off, anywhere
 }
 
 // --- Version Management (auto-bumped on APK builds, used by APK Release Manager) ---
@@ -50,7 +49,7 @@ System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }?.let { resolvedVersion
 
 android {
     namespace = "com.braine.app"
-    compileSdk { version = release(37) { minorApiLevel = 1 } } // what Weave compiles against
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "com.braine.app"
@@ -102,10 +101,8 @@ android {
 }
 
 dependencies {
-    implementation(project(":themes:braine")) // Braine's own Weave theme
-    implementation(libs.weave.components) // Tier 1 Core
-    implementation(libs.weave.components.extended) // Tier 2: sliders, stat rows, icon tiles…
-    implementation(libs.weave.components.data) // Tier 3: charts and heatmap
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)

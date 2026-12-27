@@ -13,17 +13,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.muthukumar.weave.Weave
+import com.braine.app.logic.patternSlips
 
-/** Flash a pattern of tiles, then the player recreates it. */
+private const val REVIEW_MS = 1800L
+
+/** Flash a pattern of tiles, then the player recreates it. Big patterns forgive a wrong tile or two. */
 @Composable
 fun PatternGame(session: GameSession) {
     var round by remember { mutableIntStateOf(0) }
     var gridSize by remember { mutableIntStateOf(3) }
     var pattern by remember { mutableStateOf(setOf<Int>()) }
     var picked by remember { mutableStateOf(setOf<Int>()) }
-    var wrongTile by remember { mutableStateOf<Int?>(null) }
-    var phase by remember { mutableStateOf(PatPhase.SHOW) }
+    var wrong by remember { mutableStateOf(setOf<Int>()) }
+    var phase by remember { mutableStateOf(PatPhase.READY) }
+    val slips = patternSlips(pattern.size)
+    val failed = wrong.size > slips
 
     LaunchedEffect(round) {
         val level = session.level
@@ -35,9 +39,9 @@ fun PatternGame(session: GameSession) {
             else -> 7
         }
         val count = (level + 2).coerceAtMost(gridSize * gridSize * 45 / 100)
-        pattern = (0 until gridSize * gridSize).shuffled().take(count).toSet()
         picked = emptySet()
-        wrongTile = null
+        wrong = emptySet()
+        pattern = (0 until gridSize * gridSize).shuffled().take(count).toSet()
         phase = PatPhase.READY
         session.delayPlay(600)
         phase = PatPhase.SHOW
@@ -47,56 +51,56 @@ fun PatternGame(session: GameSession) {
 
     LaunchedEffect(phase) {
         if (phase == PatPhase.DONE && !session.isOver) {
-            session.delayPlay(if (wrongTile == null) 700 else 1700)
+            session.delayPlay(if (failed) REVIEW_MS else 800)
             round++
         }
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PhaseLabel(
-            when (phase) {
-                PatPhase.READY -> "Get ready…"
-                PatPhase.SHOW -> "Memorise ${pattern.size} tiles"
-                PatPhase.RECALL -> "Tap the tiles: ${picked.size}/${pattern.size}"
-                PatPhase.DONE -> if (wrongTile == null) "Perfect!" else "Missed — here's the pattern"
-            },
-            color = when {
-                phase == PatPhase.DONE && wrongTile != null -> Weave.colors.dangerText
-                phase == PatPhase.DONE -> Weave.colors.successText
-                phase == PatPhase.RECALL -> Weave.colors.paletteColor(1)
-                else -> Weave.colors.textSecondary
-            },
-        )
+        when (phase) {
+            PatPhase.READY, PatPhase.SHOW -> Say("Look at all of it", "${pattern.size} tiles")
+            PatPhase.RECALL -> Say(
+                "Which ones?",
+                "${picked.size} of ${pattern.size}" + when (slips - wrong.size) {
+                    0 -> if (slips > 0) " · no slips left" else ""
+                    1 -> " · 1 slip left"
+                    else -> " · ${slips - wrong.size} slips left"
+                },
+                Tone.TURN,
+            )
+            PatPhase.DONE -> when {
+                failed -> Say("Not that one", "The ringed tiles were lit", Tone.BAD)
+                wrong.isEmpty() -> Say("Not one wrong", "Up to level ${session.level}", Tone.GOOD)
+                else -> Say("Got it", "Up to level ${session.level}", Tone.GOOD)
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             TileGrid(
                 size = gridSize,
                 enabled = phase == PatPhase.RECALL,
-                litColor = Weave.colors.paletteColor(0),
-                stateOf = { idx ->
-                    when (phase) {
-                        PatPhase.SHOW -> if (idx in pattern) TileState.LIT else TileState.IDLE
-                        PatPhase.RECALL -> if (idx in picked) TileState.CORRECT else TileState.IDLE
-                        PatPhase.DONE -> when {
-                            idx == wrongTile -> TileState.WRONG
-                            idx in picked -> TileState.CORRECT
-                            idx in pattern -> TileState.MISSED
-                            else -> TileState.IDLE
-                        }
-                        PatPhase.READY -> TileState.IDLE
+                stateOf = { i ->
+                    when {
+                        phase == PatPhase.SHOW && i in pattern -> TileState.LIT
+                        i in picked -> TileState.LIT
+                        i in wrong -> TileState.WRONG
+                        phase == PatPhase.DONE && i in pattern -> TileState.MISSED
+                        else -> TileState.IDLE
                     }
                 },
-                onTap = { idx ->
-                    if (idx in picked) return@TileGrid
-                    if (idx in pattern) {
-                        picked = picked + idx
+                onTap = { i ->
+                    if (phase != PatPhase.RECALL || i in picked || i in wrong) return@TileGrid
+                    if (i in pattern) {
+                        picked = picked + i
                         if (picked.size == pattern.size) {
                             phase = PatPhase.DONE
-                            session.success(points = 10)
+                            session.success(points = if (wrong.isEmpty()) 10 else 8)
                         }
                     } else {
-                        wrongTile = idx
-                        phase = PatPhase.DONE
-                        session.fail()
+                        wrong = wrong + i
+                        if (wrong.size > slips) {
+                            phase = PatPhase.DONE
+                            session.fail(REVIEW_MS)
+                        } else session.answer(right = false)
                     }
                 },
             )

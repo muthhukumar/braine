@@ -1,54 +1,60 @@
 package com.braine.app.games
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.WeaveAction
-import com.muthukumar.weave.WeaveIndication
-import com.muthukumar.weave.WeaveSurface
-import com.muthukumar.weave.components.WeaveText
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.braine.app.data.GameId
+import com.braine.app.table.BlankCard
+import com.braine.app.table.CARD_RATIO
+import com.braine.app.table.CardBack
+import com.braine.app.table.Colors
+import com.braine.app.table.LocalTick
+import com.braine.app.table.Symbol
+import com.braine.app.table.suit
+import com.braine.app.table.symbolName
 
-private val SYMBOLS = listOf("🍎", "🚀", "🎸", "🐙", "🌵", "⚽", "🎲", "🦊", "🍩", "🌙", "🔑", "🐢", "🎈", "🍄", "⚓")
+private const val REVIEW_MS = 2600L
 
 /** Concentration with a short preview. Finish within the miss budget to pass. */
 @Composable
 fun PairsGame(session: GameSession) {
     var round by remember { mutableIntStateOf(0) }
-    var cards by remember { mutableStateOf(listOf<String>()) }
+    var cards by remember { mutableStateOf(listOf<GameId>()) }
     var matched by remember { mutableStateOf(setOf<Int>()) }
     var open by remember { mutableStateOf(listOf<Int>()) }
     var preview by remember { mutableStateOf(true) }
     var misses by remember { mutableIntStateOf(0) }
     var budget by remember { mutableIntStateOf(3) }
     var done by remember { mutableStateOf<Boolean?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(round) {
         val level = session.level
         val pairs = (level + 2).coerceAtMost(12)
-        cards = SYMBOLS.shuffled().take(pairs).flatMap { listOf(it, it) }.shuffled()
+        cards = GameId.entries.shuffled().take(pairs).flatMap { listOf(it, it) }.shuffled()
         matched = emptySet()
         open = emptyList()
         misses = 0
@@ -61,71 +67,77 @@ fun PairsGame(session: GameSession) {
 
     LaunchedEffect(done) {
         if (done != null && !session.isOver) {
-            session.delayPlay(if (done == true) 800 else 1800)
+            session.delayPlay(if (done == true) 900 else REVIEW_MS)
             round++
         }
     }
 
-    val cols = if (cards.size <= 16) 4 else 5
+    // A wrong pair turns back by itself, or at once when the next card is tapped.
+    LaunchedEffect(open, done) {
+        if (open.size == 2 && done == null) {
+            session.delayPlay(900)
+            open = emptyList()
+        }
+    }
+
+    fun turn(i: Int) {
+        if (preview || done != null || i in matched || i in open) return
+        open = if (open.size == 2) listOf(i) else open + i
+        if (open.size < 2) return
+        val (a, b) = open
+        if (cards[a] == cards[b]) {
+            matched = matched + a + b
+            open = emptyList()
+            if (matched.size == cards.size) {
+                done = true
+                session.success(points = 10 + (budget - misses) * 3)
+            }
+        } else {
+            misses++
+            if (misses > budget) {
+                done = false
+                session.fail(REVIEW_MS)
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PhaseLabel(
-            when {
-                done == true -> "All pairs found!"
-                done == false -> "Out of misses"
-                preview -> "Memorise the cards…"
-                else -> "Misses left: ${budget - misses}"
-            },
-            color = when {
-                done == true -> Weave.colors.successText
-                done == false -> Weave.colors.dangerText
-                !preview && budget - misses <= 1 -> Weave.colors.warningText
-                else -> Weave.colors.textSecondary
-            },
-        )
-        Column(
-            Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Weave.space.space2, Alignment.CenterVertically),
-        ) {
-            cards.indices.chunked(cols).forEach { rowIdx ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space2)) {
-                    rowIdx.forEach { i ->
-                        val faceUp = preview || i in matched || i in open || done == false
-                        Card(
-                            symbol = cards[i],
-                            faceUp = faceUp,
-                            matched = i in matched,
-                            modifier = Modifier.weight(1f),
-                            onClick = click@{
-                                if (preview || busy || done != null || faceUp) return@click
-                                open = open + i
-                                if (open.size == 2) {
-                                    val (a, b) = open
-                                    if (cards[a] == cards[b]) {
-                                        matched = matched + a + b
-                                        open = emptyList()
-                                        if (matched.size == cards.size) {
-                                            done = true
-                                            session.success(points = 10 + (budget - misses) * 3)
-                                        }
-                                    } else {
-                                        busy = true
-                                        misses++
-                                        scope.launch {
-                                            session.delayPlay(650)
-                                            open = emptyList()
-                                            busy = false
-                                            if (misses > budget && done == null) {
-                                                done = false
-                                                session.fail()
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                        )
+        when {
+            done == true -> Say("Every pair", "Up to level ${session.level}", Tone.GOOD)
+            done == false -> Say("Out of misses", "This is where they were", Tone.BAD)
+            preview -> Say("Remember them", "${cards.size / 2} pairs")
+            else -> Say(
+                "Find the pairs",
+                "${matched.size / 2} of ${cards.size / 2} · " + when (val left = budget - misses) {
+                    0 -> "no misses left"
+                    1 -> "1 miss left"
+                    else -> "$left misses left"
+                },
+                Tone.TURN,
+            )
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (cards.isEmpty()) return@BoxWithConstraints
+            val cols = if (cards.size <= 6) 3 else if (cards.size <= 16) 4 else 5
+            val rows = (cards.size + cols - 1) / cols
+            val gap = 9.dp
+            val width = minOf(
+                (maxWidth - gap * (cols - 1)) / cols,
+                (maxHeight - 14.dp - gap * (rows - 1)) / rows / CARD_RATIO,
+                104.dp,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                cards.indices.chunked(cols).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEach { i ->
+                            PairCard(
+                                cards[i], width,
+                                faceUp = preview || i in matched || i in open || done == false,
+                                matched = i in matched,
+                                onClick = { turn(i) },
+                            )
+                        }
                     }
-                    repeat(cols - rowIdx.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -133,47 +145,27 @@ fun PairsGame(session: GameSession) {
 }
 
 @Composable
-private fun Card(symbol: String, faceUp: Boolean, matched: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val progress by animateFloatAsState(if (faceUp) 1f else 0f, Weave.motion.flip(), label = "flip")
-    val backTint = Weave.colors.paletteColor(2).copy(alpha = 0.55f)
-    val ground = when {
-        matched -> Weave.colors.success.copy(alpha = 0.22f)
-        progress > 0.5f -> Weave.colors.surfaceRaised
-        else -> backTint
-    }
-    WeaveSurface(
-        action = WeaveAction.Click(onClick = onClick, label = if (faceUp) symbol else "Face-down card"),
-        indication = WeaveIndication.PressScale,
-        enabled = true,
-        modifier = modifier
-            .aspectRatio(0.8f)
-            .semantics(mergeDescendants = true) {
-                contentDescription = when {
-                    matched -> "Matched ${symbol}"
-                    progress > 0.5f -> "Card ${symbol}"
-                    else -> "Face-down card"
-                }
+private fun PairCard(card: GameId, width: Dp, faceUp: Boolean, matched: Boolean, onClick: () -> Unit) {
+    val turned by animateFloatAsState(if (faceUp) 180f else 0f, tween(220, easing = FastOutSlowInEasing), label = "turn")
+    val showsFace by remember { derivedStateOf { turned > 90f } }
+    val rest by animateFloatAsState(if (matched) 0.55f else 1f, tween(260), label = "rest")
+    val tick = LocalTick.current
+    Box(
+        Modifier
+            .clickable(null, null, enabled = !faceUp, role = Role.Button) {
+                tick()
+                onClick()
             }
+            .semantics { contentDescription = if (faceUp) card.symbolName else "Face-down card" }
             .graphicsLayer {
-                rotationY = progress * 180f
-                cameraDistance = 12 * density
+                rotationY = turned
+                cameraDistance = 14 * density
+                alpha = rest
             },
-        shape = Weave.shapes.control,
-        ground = ground,
-        contentAlignment = Alignment.Center,
     ) {
-        if (progress > 0.5f) {
-            WeaveText(
-                symbol,
-                style = Weave.type.headline,
-                modifier = Modifier.graphicsLayer { rotationY = 180f },
-            )
-        } else {
-            WeaveSurface(
-                modifier = Modifier.fillMaxSize(0.4f),
-                shape = Weave.shapes.round,
-                ground = Weave.colors.paletteColor(2).copy(alpha = 0.6f),
-            ) {}
-        }
+        if (showsFace) BlankCard(
+            width, if (matched) Colors.goldEdge else card.skill.suit.ink, Modifier.graphicsLayer { rotationY = 180f },
+        ) { Symbol(card, width * 0.6f) }
+        else CardBack(width)
     }
 }

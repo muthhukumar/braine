@@ -53,6 +53,6 @@ class AugurAnswers(
         if (playing) return PlayOpen.None
         val stats = state.statsFor(game)
         if (stats.plays == 0) return PlayOpen.Intro(game)
-        return PlayOpen.Play(game, lastDifficulty ?: Difficulty.NORMAL, level = (stats.bestLevel - 2).coerceAtLeast(1))
+        return PlayOpen.Play(game, lastDifficulty ?: Difficulty.NORMAL, stats.resumeLevel)
     }
 }

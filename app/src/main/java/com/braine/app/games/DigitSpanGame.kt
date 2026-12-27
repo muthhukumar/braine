@@ -1,13 +1,10 @@
 package com.braine.app.games
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,14 +14,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.style.TextAlign
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.components.WeaveKeypad
-import com.muthukumar.weave.components.WeaveText
+import androidx.compose.ui.unit.dp
+import com.braine.app.table.BlankCard
+import com.braine.app.table.CardBack
+import com.braine.app.table.NumberPad
+import com.braine.app.table.Type
+import com.braine.app.table.Words
+import com.braine.app.table.suit
 import kotlin.random.Random
 
-/** Digit span, forward or reversed. Length grows by one digit per level. */
+private const val REVIEW_MS = 2000L
+
+/** Digit span, forward or reversed. One digit more on every level. */
 @Composable
 fun DigitSpanGame(session: GameSession, reverse: Boolean) {
     var round by remember { mutableIntStateOf(0) }
@@ -34,11 +35,11 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
     var input by remember { mutableStateOf("") }
     var shownIndex by remember { mutableIntStateOf(0) }
 
-    val expected = if (reverse) digits.reversed() else digits
+    val expected = (if (reverse) digits.reversed() else digits).joinToString("")
+    val right = input == expected
 
     LaunchedEffect(round) {
-        val length = if (reverse) 1 + session.level else 2 + session.level
-        digits = generateDigits(length)
+        digits = digitsToShow(if (reverse) 1 + session.level else 2 + session.level)
         input = ""
         phase = Phase.READY
         session.delayPlay(700)
@@ -55,93 +56,53 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
         phase = Phase.INPUT
     }
 
-    fun submit() {
-        val ok = input == expected.joinToString("")
-        phase = Phase.REVIEW
-        if (ok) session.success(points = 10) else session.fail()
-    }
-
     LaunchedEffect(phase) {
         if (phase == Phase.REVIEW && !session.isOver) {
-            session.delayPlay(if (input == expected.joinToString("")) 700 else 1800)
+            session.delayPlay(if (right) 700 else REVIEW_MS)
             round++
         }
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PhaseLabel(
-            when (phase) {
-                Phase.READY -> "Get ready… ${digits.size} digits"
-                Phase.SHOW -> "Memorise  (${shownIndex + 1}/${digits.size})"
-                Phase.INPUT -> if (reverse) "Type them BACKWARDS" else "Type them in order"
-                Phase.REVIEW -> if (input == expected.joinToString("")) "Correct!" else "Answer: ${expected.joinToString(" ")}"
-            },
-            color = when {
-                phase == Phase.INPUT && reverse -> Weave.colors.warningText
-                phase == Phase.REVIEW && input != expected.joinToString("") -> Weave.colors.dangerText
-                phase == Phase.REVIEW -> Weave.colors.successText
-                else -> Weave.colors.textSecondary
-            },
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (phase == Phase.SHOW || phase == Phase.READY) {
-                WeaveText(
-                    showing?.toString() ?: "",
-                    style = Weave.type.numeral,
-                    color = Weave.colors.paletteColor(1),
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = 2.2f
-                        scaleY = 2.2f
-                    },
-                )
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(Weave.space.space1)) {
-                    for (i in expected.indices) {
-                        val ch = input.getOrNull(i)
-                        val color = when {
-                            phase == Phase.REVIEW && ch != null && ch.digitToInt() != expected[i] -> Weave.colors.dangerText
-                            phase == Phase.REVIEW -> Weave.colors.successText
-                            ch == null -> Weave.colors.borderStrong
-                            else -> Weave.colors.text
-                        }
-                        WeaveText(
-                            ch?.toString() ?: "_",
-                            style = if (expected.size > 9) Weave.type.title else Weave.type.numeral,
-                            color = color,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
+        when (phase) {
+            Phase.READY -> Say("Remember these", "${digits.size} digits")
+            Phase.SHOW -> Say("Remember these", "${shownIndex + 1} of ${digits.size}")
+            Phase.INPUT -> Say(if (reverse) "Now backwards" else "Now in order", if (reverse) "Start with the last one" else "Start with the first one", Tone.TURN)
+            Phase.REVIEW -> if (right) Say("You take it", "Up to level ${session.level}", Tone.GOOD)
+            else Say(
+                "It was " + if (expected.length <= 9) expected.toList().joinToString(" ") else expected.chunked(3).joinToString(" "), if (reverse) "Backwards, from the last one" else "", Tone.BAD,
+            )
         }
-        WeaveKeypad(
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (phase == Phase.READY || phase == Phase.SHOW) {
+                // Each digit is a card turned over, and turned back before the next.
+                val digit = showing
+                if (digit == null) CardBack(142.dp)
+                else BlankCard(142.dp, session.game.skill.suit.ink) {
+                    Words("$digit", Type.print(104f), color = session.game.skill.suit.ink)
+                }
+            } else Slots(expected.length, input, expected.takeIf { phase == Phase.REVIEW })
+        }
+        NumberPad(
             enabled = phase == Phase.INPUT,
-            modifier = Modifier.fillMaxWidth(),
             onDigit = {
-                if (input.length < expected.size) {
+                if (phase == Phase.INPUT) {
                     input += it
-                    if (input.length == expected.size) submit()
+                    if (input.length == expected.length) {
+                        phase = Phase.REVIEW
+                        if (input == expected) session.success(points = 10) else session.fail(REVIEW_MS)
+                    }
                 }
             },
             onBackspace = { input = input.dropLast(1) },
+            modifier = Modifier.padding(bottom = 14.dp),
         )
-        Spacer(Modifier.height(Weave.space.space6))
     }
 }
 
 private enum class Phase { READY, SHOW, INPUT, REVIEW }
 
-private fun generateDigits(length: Int): List<Int> {
-    val out = mutableListOf<Int>()
-    while (out.size < length) {
-        val d = Random.nextInt(10)
-        // Avoid immediate repeats — they read as one digit and feel unfair.
-        if (out.lastOrNull() != d) out += d
-    }
-    return out
+private fun digitsToShow(length: Int): List<Int> = buildList {
+    // Immediate repeats read as one digit and feel unfair.
+    while (size < length) Random.nextInt(10).let { if (it != lastOrNull()) add(it) }
 }

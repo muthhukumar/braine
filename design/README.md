@@ -1,61 +1,45 @@
 # Braine — design
 
-**Idea in one sentence:** It is a daily brain gym that feels like a fresh field notebook — warm
-graphite and paper grounds, a living lichen-green accent for "go", and bold tabular scores that make
-each session feel worth starting.
+**Idea in one sentence:** Braine opens on a card table; you play with pieces on the cloth, and when you
+finish, your card gets a higher number.
 
-## Theme
+## The table
 
-- **Weave theme:** `braine`, generated from Weave's base tokens with `newTheme` and edited in
-  `tokens/braine.tokens.json` (module `:themes:braine`).
-- **Modes:** System dark/light. Dark is warm graphite (`#0F1110` background, `#171A17` surface)
-  with a bright lichen accent (`#A7CD9A`). Light is clean off-white paper (`#F4F4EF`) with a deep
-  forest lichen accent (`#3F6B33`) — designed as its own mode, not an inversion.
-- **Type:** Inter variable for UI and figures, Geist Mono variable for timers; bolder display and
-  score roles (display 34/700, headline 28/700, title 20/600, numeral 48/700 tabular).
-- **Shape and elevation:** hairline borders (`borders`), control 14, container 18, sheet 28,
-  dialog 24, pill; sentence-case section headers.
-- **Colour use:** the single lichen-green accent carries primary actions and scores; six categorical
-  palette colours tag the skills and game states, and status colours carry right / wrong / missed
-  feedback (mint green, coral red, amber, sky blue).
-- **Motion:** only `Weave.motion`: `screenPush` between screens, `tabSwitch` between tabs,
-  `dialog` for the quit and reset confirmations, `fadeThrough` for changing phase labels and
-  arrows, `flip` for Pairs cards, `color` / `enter` for tile colours and feedback flashes.
+- **One look, day and night.** Green cloth (`#0B2217`–`#1D4A33`), cream cards (`#F3EAD6`), brass
+  (`#E0AD3C`), deep red (`#A51D2D`) and navy (`#1F3F78`). There is no light mode: a table is a table.
+- **Type:** Abril Fatface for what is printed on cards and pieces, Figtree for everything you read.
+- **Everything is a thing.** A game is a card, a life is a red chip, points are chips won, a day in a row
+  is a chip on the stack, a tile is a thick piece that sinks when touched, difficulty is the chip you
+  play for, a setting is something in the game box. There are no app bars, tabs, list rows or switches.
+- **Suits.** Each skill has a colour and each game a drawn symbol (`table/Symbols.kt`). The number in the
+  corner of a card is the best level.
+- **One canvas.** Screens are laid out for 390 × 780 and scaled to the phone by `Stage`, like a board.
 
-## Structure
+## Screens
 
-- **Three tabs** in one `WeaveScaffold`: **Train** (a Today card with the goal ring, tinted
-  Streak / Points-today metric tiles and one primary `Start today's workout` / `Play <game> again`
-  action; then today's workout and all 16 games as grouped rows with skill-coloured meta),
-  **Progress** (a 2×2 record card, 14-day bar chart, 10-week heatmap, per-skill segmented level
-  meters, and a two-column grid of game stat cards with mini score sparklines), and **Settings**
-  (daily goal, haptics, reminder + time slider, reset progress, version). `WeaveNavBar` +
-  `WeaveTabScreens` keep each tab's scroll and state.
-- **Pushed stack** via `WeaveScreens`: Intro (large emoji tile, title and tagline, how to play
-  card, a three-cell record card, difficulty segmented control, Start / Skip ahead) → Play → Result
-  (a trophy card with the emoji, score numeral and an accent "New personal best" tag, two result
-  tiles for level/accuracy, a streak + daily-goal strip, Play again / Back to home). Intro is
-  replaced by Play and Play by Result, so Back from Result lands on the tabs.
-- **One primary action per screen:** Start on Intro, Submit/Check/Done/MATCH/OK in a game, Play
-  again on Result. Secondary actions are outlined; quitting/replacing a session and resetting
-  progress confirm in `WeaveDialog`.
-- **Standard controls** are Weave components with their standard sizes and behaviour — `WeaveButton`
-  (Small 32 / Medium 44 / Large 52; stacked full-width actions share Large), `WeaveKeypad` for every
-  digit pad, `WeaveChip` for word choices, `WeaveSegmented` for difficulty, `WeaveDialog` for
-  confirmations, `WeaveIconButton` for close/back, `WeaveScaffold` for insets. No app-local
-  button, keypad or chip wrappers.
-- **Fit over forcing:** Weave components are the default, not a mandate. Where a stock component
-  would make the screen worse for Braine's context, that piece is shaped for Braine from Weave
-  tokens and Layer 0 primitives (`WeaveSurface`, `WeaveText`, `WeaveIcon`, `WeaveAction`,
-  `WeaveIndication`): the in-game HUD (close, game + level, hearts, score) instead of a generic top
-  bar; Color Clash answer tiles with colour dots and right/wrong borders; Word Recall review tiles
-  with check/close/warning icons; the Progress record cell grid, skill level meters, game stat
-  cards and Home/Result/Intro summary blocks. Charts, heatmaps, sparks, keypad, chips, buttons,
-  steppers, switches, sliders, segmented controls, dialogs and settings rows stay real Weave
-  components.
-- **Games** keep their domain boards as custom UI, built to Weave conventions: `WeaveSurface` with
-  `WeaveAction`/`WeaveIndication` (press scale, wash, focus), `Weave.space` spacing and
-  `screenGutter`, `Weave.size.touchMin` targets, `Weave.shapes`, `Weave.type` roles,
-  `Weave.colors` roles/palette and `Weave.motion` only.
-- **Haptics:** Weave components own their haptics and the `hapticsEnabled` theme flag follows the
-  Vibration feedback setting; game answer feedback honours the same setting.
+- **Table:** today's cards in the middle, the next one on top, played ones face down; the other games
+  fanned in your hand; the chip stack for days in a row.
+- **Rules:** the card turned over: how to play, how you did, what to play it for.
+- **Round:** chips to lose, level and chips won on top, one line that says what to do now, then the board.
+- **End:** the card comes back. A new best level is stamped over the old one in gold.
+- **All cards:** the deck laid out by suit. A game never played is an empty place on the cloth.
+- **The box:** settings.
+
+## Rules for the games
+
+- **Say what is going on.** One line above the board names the step, with real counts ("2 of 7").
+- **Show every tap at once,** right or wrong, and nothing else that moves.
+- **A mistake stays long enough to be read:** red is what you did, a gold ring is what was right. The last
+  mistake stays as long as the others before the result.
+- **The player sets the pace** where there is no clock: boards stay until the player moves on.
+- **Leaving the app pauses the game.** It never costs a chip.
+- **Doing nothing never wins,** and a question never repeats twice in a row.
+
+## Motion
+
+150–300 ms, no bounce, nothing that loops while idle. Cards are dealt once when the app opens, turn over
+when picked up and get stamped at the end.
+
+## Icon
+
+One card on the cloth, with the star of Sequence.

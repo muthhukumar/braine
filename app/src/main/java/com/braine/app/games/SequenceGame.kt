@@ -13,8 +13,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.muthukumar.weave.Weave
 import kotlin.random.Random
+
+private const val REVIEW_MS = 1500L
 
 /** Corsi-style block tapping: repeat a growing sequence of flashed tiles. */
 @Composable
@@ -34,17 +35,14 @@ fun SequenceGame(session: GameSession) {
             level <= 9 -> 4
             else -> 5
         }
-        val length = level + 2
-        sequence = List(length) { Random.nextInt(gridSize * gridSize) }.let { seq ->
-            // No tile twice in a row.
-            seq.fold(mutableListOf<Int>()) { acc, v ->
-                var x = v
-                while (acc.lastOrNull() == x) x = Random.nextInt(gridSize * gridSize)
-                acc.apply { add(x) }
-            }
+        val cells = gridSize * gridSize
+        // No tile twice in a row.
+        sequence = buildList {
+            while (size < level + 2) Random.nextInt(cells).let { if (it != lastOrNull()) add(it) }
         }
         progress = 0
         wrongTile = null
+        lit = null
         phase = SeqPhase.WATCH
         session.delayPlay(800)
         val on = session.t((650 - level * 12L).coerceAtLeast(380))
@@ -59,60 +57,54 @@ fun SequenceGame(session: GameSession) {
 
     LaunchedEffect(phase) {
         if (phase == SeqPhase.DONE && !session.isOver) {
-            session.delayPlay(if (wrongTile == null) 600 else 1500)
+            session.delayPlay(if (wrongTile == null) 700 else REVIEW_MS)
             round++
         }
     }
 
+    // A short flash of the tapped tile.
+    LaunchedEffect(lit, phase) {
+        if (phase != SeqPhase.WATCH && lit != null) {
+            session.delayPlay(180)
+            lit = null
+        }
+    }
+
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PhaseLabel(
-            when (phase) {
-                SeqPhase.WATCH -> "Watch the sequence (${sequence.size})"
-                SeqPhase.REPEAT -> "Repeat it: ${progress}/${sequence.size}"
-                SeqPhase.DONE -> if (wrongTile == null) "Perfect!" else "Oops — that was the wrong tile"
-            },
-            color = when {
-                phase == SeqPhase.DONE && wrongTile != null -> Weave.colors.dangerText
-                phase == SeqPhase.DONE -> Weave.colors.successText
-                phase == SeqPhase.REPEAT -> Weave.colors.paletteColor(1)
-                else -> Weave.colors.textSecondary
-            },
-        )
+        when (phase) {
+            SeqPhase.WATCH -> Say("Watch closely", "${sequence.size} tiles will drop")
+            SeqPhase.REPEAT -> Say("Your turn", "$progress of ${sequence.size}", Tone.TURN)
+            SeqPhase.DONE -> if (wrongTile == null) Say("You take it", "Up to level ${session.level}", Tone.GOOD)
+            else Say("Not that tile", "The ringed one came next", Tone.BAD)
+        }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             TileGrid(
                 size = gridSize,
                 enabled = phase == SeqPhase.REPEAT,
-                litColor = Weave.colors.paletteColor(2),
-                stateOf = { idx ->
+                stateOf = { i ->
                     when {
-                        idx == wrongTile -> TileState.WRONG
-                        phase == SeqPhase.DONE && wrongTile != null && idx == sequence.getOrNull(progress) -> TileState.MISSED
-                        idx == lit -> TileState.LIT
+                        i == wrongTile -> TileState.WRONG
+                        wrongTile != null && i == sequence.getOrNull(progress) -> TileState.MISSED
+                        i == lit -> TileState.LIT
                         else -> TileState.IDLE
                     }
                 },
-                onTap = { idx ->
-                    if (idx == sequence[progress]) {
+                onTap = { i ->
+                    if (phase != SeqPhase.REPEAT) return@TileGrid
+                    if (i == sequence[progress]) {
                         progress++
-                        // brief flash of the tapped tile
-                        lit = idx
+                        lit = i
                         if (progress == sequence.size) {
                             phase = SeqPhase.DONE
                             session.success(points = 10)
                         }
                     } else {
-                        wrongTile = idx
+                        wrongTile = i
                         phase = SeqPhase.DONE
-                        session.fail()
+                        session.fail(REVIEW_MS)
                     }
                 },
             )
-        }
-        LaunchedEffect(lit, phase) {
-            if (phase != SeqPhase.WATCH && lit != null) {
-                session.delayPlay(180)
-                lit = null
-            }
         }
     }
 }

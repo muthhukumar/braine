@@ -1,197 +1,264 @@
 package com.braine.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.braine.app.data.BrainState
 import com.braine.app.data.GameId
-import com.braine.app.data.SessionRecord
-import com.braine.app.data.color
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.components.WeaveButton
-import com.muthukumar.weave.components.WeaveButtonSize
-import com.muthukumar.weave.components.WeaveCard
-import com.muthukumar.weave.components.WeaveIcon
-import com.muthukumar.weave.components.WeaveListRow
-import com.muthukumar.weave.components.WeaveProgressRing
-import com.muthukumar.weave.components.WeaveSectionHeader
-import com.muthukumar.weave.components.WeaveText
-import com.muthukumar.weave.components.weaveGroup
+import com.braine.app.table.CARD_RATIO
+import com.braine.app.table.CardBack
+import com.braine.app.table.Colors
+import com.braine.app.table.GameCard
+import com.braine.app.table.LocalTick
+import com.braine.app.table.Type
+import com.braine.app.table.Words
+import com.braine.app.table.chipStack
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.LocalTime
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
+/** The table: today's cards dealt in the middle, and the rest of the deck in your hand. */
 @Composable
-fun HomeScreen(state: BrainState, onOpenGame: (GameId) -> Unit) {
-    val today = LocalDate.now().toEpochDay()
-    val todaySessions = state.sessionsOn(today)
-    val playedToday = todaySessions.map { it.game }.toSet()
-    val workout = state.dailyWorkout(today)
-    val remaining = GameId.entries.filter { it !in workout }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = Weave.space.screenGutter,
-            end = Weave.space.screenGutter,
-            top = Weave.space.space2,
-            bottom = Weave.space.space6,
-        ),
-    ) {
-        item(key = "today") {
-            TodayCard(state, todaySessions, workout, playedToday, onOpenGame)
-        }
-        item(key = "workout-header") {
-            WeaveSectionHeader(
-                "Today's workout",
-                trailing = {
-                    WeaveText(
-                        "${workout.count { it in playedToday }}/${workout.size} done",
-                        style = Weave.type.caption,
-                        color = Weave.colors.textSecondary,
-                    )
-                },
-            )
-        }
-        weaveGroup(key = "workout", items = workout, itemKey = { it.name }) { g ->
-            GameRow(g, state, done = g in playedToday, onClick = { onOpenGame(g) })
-        }
-        item(key = "all-header") {
-            WeaveSectionHeader(
-                "All games",
-                trailing = {
-                    WeaveText(
-                        "${remaining.size} games",
-                        style = Weave.type.caption,
-                        color = Weave.colors.textSecondary,
-                    )
-                },
-            )
-        }
-        weaveGroup(key = "all", items = remaining, itemKey = { it.name }) { g ->
-            GameRow(g, state, done = false, onClick = { onOpenGame(g) })
-        }
-    }
-}
-
-fun greeting(): String {
-    val h = LocalTime.now().hour
-    return when {
-        h < 5 -> "Late night training"
-        h < 12 -> "Good morning"
-        h < 17 -> "Good afternoon"
-        else -> "Good evening"
-    }
-}
-
-@Composable
-private fun TodayCard(
+fun HomeScreen(
     state: BrainState,
-    todaySessions: List<SessionRecord>,
-    workout: List<GameId>,
-    playedToday: Set<GameId>,
-    onOpenGame: (GameId) -> Unit,
+    hand: MutableFloatState,
+    onOpen: (GameId) -> Unit,
+    onAllCards: () -> Unit,
+    onBox: () -> Unit,
 ) {
-    val goal = state.settings.dailyGoal
-    val playedCount = todaySessions.size
-    val progress = (playedCount.toFloat() / goal).coerceAtMost(1f)
-    val complete = progress >= 1f
-    val streak = state.currentStreak
-    val next = workout.firstOrNull { it !in playedToday } ?: workout.first()
-    val ringSize = Weave.space.space18 + Weave.space.space4
+    val today = LocalDate.now().toEpochDay()
+    val played = remember(state.sessions, today) { state.sessionsOn(today).map { it.game }.toSet() }
+    val dealt = remember(today, state.settings.dailyGoal) { state.dailyWorkout(today) }
+    val rest = remember(dealt) { GameId.entries - dealt.toSet() }
+    val done = dealt.count { it in played }
 
-    WeaveCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            WeaveProgressRing(
-                progress = progress,
-                size = ringSize,
-                color = if (complete) Weave.colors.success else Weave.colors.accent,
-                center = { WeaveText("${minOf(playedCount, goal)}/$goal", style = Weave.type.title) },
-            )
-            Spacer(Modifier.width(Weave.space.space4))
-            Column(Modifier.weight(1f)) {
-                WeaveText(
-                    when {
-                        complete -> "Daily goal complete!"
-                        playedCount > 0 -> "Keep going"
-                        else -> "Daily goal"
-                    },
-                    style = Weave.type.title,
-                )
-                Spacer(Modifier.height(Weave.space.space05))
-                WeaveText(
-                    when {
-                        complete -> "Great work. Extra sessions still add to your score."
-                        state.playedToday -> "Streak secured for today. ${goal - playedCount} more to hit your goal."
-                        streak > 0 -> "Play one game to keep your $streak-day streak alive."
-                        else -> "Play $goal games today. Short, daily practice works best."
-                    },
-                    style = Weave.type.callout,
-                    color = Weave.colors.textSecondary,
-                )
+    Column(Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 6.dp)) {
+            Streak(state.currentStreak, Modifier.weight(1f))
+            Thing("All cards", onAllCards) { fan() }
+            Thing("Settings", onBox) { gameBox() }
+        }
+        Spacer(Modifier.weight(0.7f))
+        Words("Today’s cards", Type.text(14f), color = Colors.pale)
+        Deal(state, dealt, played, onOpen)
+        Words(
+            when {
+                done == dealt.size -> "All played. Take another from your hand"
+                done > 0 -> "$done of ${dealt.size} played"
+                dealt.size == 1 -> "One to play today"
+                else -> "${dealt.size} to play today"
+            },
+            Type.text(14f), color = Colors.pale,
+        )
+        Spacer(Modifier.weight(1f))
+        Words("Your hand", Type.text(14f), color = Colors.pale)
+        Hand(state, rest, hand, onOpen)
+    }
+}
+
+/** One chip for every day in a row, up to twelve. */
+@Composable
+private fun Streak(days: Int, modifier: Modifier) = Row(
+    modifier.height(88.dp).semantics(mergeDescendants = true) {},
+    verticalAlignment = Alignment.Bottom,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    if (days > 0) Canvas(Modifier.size(44.dp, 84.dp)) {
+        chipStack(minOf(days, 12), 6.dp.toPx(), 13.dp.toPx()) { if (it % 5 == 4) Colors.navy else Colors.red }
+    }
+    Column {
+        Words(if (days > 0) "$days" else "Welcome", Type.print(34f), maxLines = 1)
+        Words(if (days > 0) daysInARow(days) else "Pick any card to begin", Type.text(13f), color = Colors.pale)
+    }
+}
+
+@Composable
+private fun Thing(label: String, onClick: () -> Unit, draw: DrawScope.() -> Unit) {
+    val tick = LocalTick.current
+    Column(
+        Modifier.width(64.dp).clickable(null, null, role = Role.Button) {
+            tick()
+            onClick()
+        }.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Canvas(Modifier.size(36.dp)) { draw() }
+        Words(label, Type.text(12f), color = Colors.card, maxLines = 1)
+    }
+}
+
+private fun DrawScope.fan() {
+    val w = size.width * 0.46f
+    val h = w * CARD_RATIO
+    val at = Offset(center.x - w / 2, size.height * 0.14f)
+    listOf(-20f to Colors.navy, 20f to Colors.red, 0f to Colors.card).forEach { (turn, color) ->
+        rotate(turn, Offset(center.x, size.height * 1.15f)) {
+            drawRoundRect(color, at, Size(w, h), CornerRadius(w * 0.16f))
+            if (turn == 0f) drawCircle(Colors.red, w * 0.2f, Offset(center.x, at.y + h / 2))
+        }
+    }
+}
+
+private fun DrawScope.gameBox() {
+    val w = size.width
+    drawRoundRect(Colors.back, Offset(w * 0.08f, w * 0.36f), Size(w * 0.84f, w * 0.52f), CornerRadius(w * 0.08f))
+    drawRoundRect(Colors.red, Offset(w * 0.02f, w * 0.2f), Size(w * 0.96f, w * 0.24f), CornerRadius(w * 0.08f))
+    drawCircle(Colors.gold, w * 0.09f, Offset(w / 2, w * 0.6f))
+}
+
+// ------------------------------------------------------------------------------ The deal
+
+/** Today's cards side by side, the next one to play in the middle and on top. Played ones are face down. */
+@Composable
+private fun Deal(state: BrainState, dealt: List<GameId>, played: Set<GameId>, onOpen: (GameId) -> Unit) {
+    val next = dealt.firstOrNull { it !in played } ?: dealt.first()
+    val middle = dealt.size / 2
+    val laid = (dealt - next).toMutableList().apply { add(middle, next) }
+    val step = if (dealt.size < 2) 0f else minOf(121f, 246f / (dealt.size - 1))
+    // Cards are only seen being dealt when the app opens, not on every way back to the table.
+    var landed by rememberSaveable { mutableStateOf(false) }
+    val tick = LocalTick.current
+    Box(Modifier.fillMaxWidth().height(196.dp), contentAlignment = Alignment.Center) {
+        laid.forEachIndexed { i, game ->
+            val off = i - (dealt.size - 1) / 2f
+            val fly = remember { Animatable(if (landed) 1f else 0f) }
+            LaunchedEffect(Unit) {
+                if (fly.value < 1f) {
+                    delay(120L + i * 90L)
+                    fly.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
+                }
+                landed = true
+            }
+            val sealed = game in played
+            val name = "${game.title}, " + if (sealed) "played today" else if (game == next) "next to play" else "to play today"
+            Box(
+                Modifier
+                    .zIndex(20f - abs(i - middle))
+                    .graphicsLayer {
+                        val away = 1f - fly.value
+                        translationX = (off * step + away * 230f) * density
+                        translationY = ((if (game == next) -6f else 4f + abs(off) * 2f) - away * 420f) * density
+                        rotationZ = off * minOf(4f, 10f / dealt.size) + away * 50f
+                        scaleX = if (game == next) 1.08f else 1f
+                        scaleY = scaleX
+                    }
+                    .clickable(null, null, role = Role.Button) {
+                        tick()
+                        onOpen(game)
+                    }
+                    .semantics { contentDescription = name },
+            ) {
+                if (sealed) CardBack(112.dp, sealed = true)
+                else GameCard(game, state.statsFor(game).bestLevel, 112.dp)
             }
         }
-        Spacer(Modifier.height(Weave.space.space4))
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(Weave.space.space2),
-        ) {
-            MetricTile(
-                "Streak",
-                if (streak == 1) "1 day" else "$streak days",
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                icon = Weave.icons.flame,
-                tint = Weave.colors.warningText,
-            )
-            MetricTile(
-                "Points today",
-                formatScore(todaySessions.sumOf { it.score }.toLong()),
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                icon = Weave.icons.sparkles,
-                tint = Weave.colors.accentText,
-            )
-        }
-        Spacer(Modifier.height(Weave.space.space4))
-        WeaveButton(
-            text = if (next in playedToday) "Play ${next.title} again" else "Start today's workout",
-            onClick = { onOpenGame(next) },
-            modifier = Modifier.fillMaxWidth(),
-            size = WeaveButtonSize.Large,
-            fullWidth = true,
-        )
     }
 }
 
+// ------------------------------------------------------------------------------ The hand
+
+/** The rest of the deck, held as a fan. Drag through it; tap the raised card to take it. */
 @Composable
-private fun GameRow(game: GameId, state: BrainState, done: Boolean, onClick: () -> Unit) {
-    val st = state.statsFor(game)
-    val tint = game.skill.color()
-    WeaveListRow(
-        title = game.title,
-        subtitle = game.tagline,
-        meta = {
-            WeaveText(
-                game.skill.label + if (st.plays > 0) " · Best Lv ${st.bestLevel}" else "",
-                style = Weave.type.caption,
-                color = tint,
-            )
-        },
-        leading = { EmojiTile(game.emoji, tint, size = Weave.size.avatarMd) },
-        trailing = if (done) {
-            { WeaveIcon(Weave.icons.check, contentDescription = "Done today", tint = Weave.colors.success) }
-        } else null,
-        chevron = !done,
-        onClick = onClick,
-    )
+private fun Hand(state: BrainState, cards: List<GameId>, place: MutableFloatState, onOpen: (GameId) -> Unit) {
+    if (cards.isEmpty()) return
+    val last = cards.lastIndex.toFloat()
+    val at = remember(cards) { Animatable(place.floatValue.coerceIn(0f, last)) }
+    val front by remember(cards) { derivedStateOf { at.value.roundToInt() } }
+    val scope = rememberCoroutineScope()
+    val pitch = with(LocalDensity.current) { 46.dp.toPx() }
+    val tick = LocalTick.current
+
+    suspend fun settle(on: Int) {
+        place.floatValue = on.toFloat()
+        at.animateTo(on.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+    }
+    LaunchedEffect(front) { place.floatValue = front.toFloat() }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .height(232.dp)
+            .draggable(
+                rememberDraggableState { dx -> scope.launch { at.snapTo((at.value - dx / pitch).coerceIn(0f, last)) } },
+                Orientation.Horizontal,
+                onDragStopped = { speed ->
+                    // Where the drag would coast to, and then the nearest card.
+                    settle((at.value - speed / pitch * 0.14f).coerceIn(0f, last).roundToInt())
+                },
+            ),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        cards.forEachIndexed { i, game ->
+            Box(
+                Modifier
+                    .zIndex(40f - abs(i - front))
+                    .padding(top = 44.dp)
+                    .graphicsLayer {
+                        val d = i - at.value
+                        val near = (1f - abs(d)).coerceAtLeast(0f)
+                        transformOrigin = TransformOrigin(0.5f, 420f / 164f)
+                        rotationZ = d * 7.4f + sign(d) * minOf(1f, abs(d)) * 5f
+                        translationY = -near * 6.dp.toPx()
+                        scaleX = 1f + near * 0.07f
+                        scaleY = scaleX
+                        alpha = if (abs(d) > 8f) 0f else 1f
+                    }
+                    .clickable(null, null, role = Role.Button) {
+                        tick()
+                        if (i == front) onOpen(game) else scope.launch { settle(i) }
+                    }
+                    .semantics { contentDescription = game.title },
+            ) { GameCard(game, state.statsFor(game).bestLevel, 112.dp) }
+        }
+    }
 }

@@ -1,27 +1,41 @@
 package com.braine.app
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.braine.app.augur.AugurAnswers
 import com.braine.app.augur.PlayOpen
@@ -30,41 +44,35 @@ import com.braine.app.data.BrainState
 import com.braine.app.data.Difficulty
 import com.braine.app.data.GameId
 import com.braine.app.reminder.Reminder
-import com.braine.app.ui.GameIntroScreen
+import com.braine.app.table.LocalTick
+import com.braine.app.table.Stage
+import com.braine.app.ui.AllCardsScreen
+import com.braine.app.ui.BoxScreen
+import com.braine.app.ui.EndScreen
 import com.braine.app.ui.HomeScreen
 import com.braine.app.ui.PlayScreen
-import com.braine.app.ui.ResultScreen
-import com.braine.app.ui.SettingsScreen
-import com.braine.app.ui.StatsScreen
-import com.braine.app.ui.greeting
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.components.WeaveNavBar
-import com.muthukumar.weave.components.WeaveNavItem
-import com.muthukumar.weave.components.WeaveScaffold
-import com.muthukumar.weave.components.WeaveTabScreens
-import com.muthukumar.weave.components.WeaveTopBar
-import com.muthukumar.weave.components.rememberWeaveScreensState
-import com.muthukumar.weave.components.WeaveScreens
-import com.muthukumar.weave.theme.braine.BraineTheme
+import com.braine.app.ui.RulesScreen
+import kotlinx.coroutines.CancellationException
 
-/** Everything the app can show; the stack keeps tabs at the root and pushes one task on top. */
-sealed interface BraineRoute : java.io.Serializable {
-    data object Tabs : BraineRoute
-    data class Intro(val game: GameId) : BraineRoute
-    data class Play(val game: GameId, val difficulty: Difficulty, val startLevel: Int, val nonce: Long = System.nanoTime()) : BraineRoute
-    data class Result(
-        val game: GameId, val difficulty: Difficulty, val startLevel: Int,
-        val score: Int, val level: Int, val accuracy: Float, val newBest: Boolean,
-    ) : BraineRoute
+/** Everything the app can show. The table is always at the bottom of the stack. */
+sealed interface Route : java.io.Serializable {
+    data object Table : Route
+    data object AllCards : Route
+    data object Box : Route
+    data class Rules(val game: GameId) : Route
+    data class Play(val game: GameId, val difficulty: Difficulty, val startLevel: Int, val nonce: Long = System.nanoTime()) : Route
+    data class End(
+        val game: GameId, val difficulty: Difficulty, val score: Int, val level: Int, val accuracy: Float,
+        val oldLevel: Int, val oldScore: Int,
+    ) : Route
 }
-
-enum class Tab { HOME, STATS, SETTINGS }
 
 class MainActivity : ComponentActivity() {
     private var playRequest by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The cloth is dark by day and by night, so the system's icons are always light.
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         // A saved state means this is a recreation: only a request not yet consumed comes back, never the intent.
         playRequest = if (savedInstanceState == null) intent?.getStringExtra(EXTRA_PLAY)
@@ -77,17 +85,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        offerPlay(intent)
+        playRequest = intent.getStringExtra(EXTRA_PLAY) ?: return
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         playRequest?.let { outState.putString(STATE_PLAY, it) }
-    }
-
-    private fun offerPlay(intent: Intent?) {
-        val game = intent?.getStringExtra(EXTRA_PLAY) ?: return
-        playRequest = game
     }
 
     companion object {
@@ -97,167 +100,150 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SystemBarsFollowMode() {
-    val dark = Weave.mode.isDark
-    val view = LocalView.current
-    if (view.isInEditMode) return
-    DisposableEffect(dark) {
-        val window = (view.context as? Activity)?.window
-        window?.let { WindowCompat.getInsetsController(it, view) }?.apply {
-            isAppearanceLightStatusBars = !dark
-            isAppearanceLightNavigationBars = !dark
-        }
-        onDispose {}
-    }
-}
-
-@Composable
 fun BraineApp(playRequest: String? = null, onPlayRequestHandled: () -> Unit = {}) {
     val context = LocalContext.current
     val repo = remember { BrainRepository.get(context) }
     val state by repo.state.collectAsStateWithLifecycle()
-    BraineTheme(hapticsEnabled = state.settings.haptics) {
-        SystemBarsFollowMode()
-        BraineContent(context, repo, state, playRequest, onPlayRequestHandled)
+    val haptic = LocalHapticFeedback.current
+    val buzz = state.settings.haptics
+    val tick = remember(haptic, buzz) { { if (buzz) haptic.performHapticFeedback(HapticFeedbackType.VirtualKey) } }
+    CompositionLocalProvider(LocalTick provides tick) {
+        Stage { Screens(context, repo, state, playRequest, onPlayRequestHandled) }
     }
 }
 
 @Composable
-private fun BraineContent(
+private fun Screens(
     context: Context,
     repo: BrainRepository,
     state: BrainState,
     playRequest: String?,
     onPlayRequestHandled: () -> Unit,
 ) {
-    val screens = rememberWeaveScreensState<BraineRoute>(BraineRoute.Tabs)
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
-    var difficulty by rememberSaveable { mutableStateOf(state.settings.difficulty) }
-    val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
+    val stack = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })) {
+        listOf<Route>(Route.Table).toMutableStateList()
     }
-
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val hand = rememberSaveable { mutableFloatStateOf(6f) }
+    val versionName = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
+    }
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         repo.updateSettings { it.copy(reminderEnabled = granted) }
         Reminder.sync(context)
     }
 
-    fun replaceTop(route: BraineRoute) {
-        screens.pop()
-        screens.push(route)
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    fun openFromTabs(route: BraineRoute) {
-        if (screens.current != BraineRoute.Tabs) screens.reset(BraineRoute.Tabs)
-        screens.push(route)
+    fun backToTable() {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    fun replaceTop(route: Route) {
+        stack[stack.lastIndex] = route
     }
 
     // A `play` extra from Augur is consumed once per intent; rotation and returning later don't replay it.
     LaunchedEffect(playRequest) {
         val name = playRequest ?: return@LaunchedEffect
         onPlayRequestHandled()
-        val open = AugurAnswers().playOpen(
-            name = name,
-            state = state,
-            playing = screens.current is BraineRoute.Play,
-            lastDifficulty = state.settings.difficulty,
-        )
-        when (open) {
-            PlayOpen.None -> Unit
-            is PlayOpen.Intro -> openFromTabs(BraineRoute.Intro(open.game))
-            is PlayOpen.Play -> openFromTabs(BraineRoute.Play(open.game, open.difficulty, open.level))
+        val route = when (
+            val open = AugurAnswers().playOpen(name, state, stack.last() is Route.Play, state.settings.difficulty)
+        ) {
+            PlayOpen.None -> return@LaunchedEffect
+            is PlayOpen.Intro -> Route.Rules(open.game)
+            is PlayOpen.Play -> Route.Play(open.game, open.difficulty, open.level)
+        }
+        backToTable()
+        stack += route
+    }
+
+    // Swiping back pushes the page away under the finger. A game asks first instead.
+    val away = remember { Animatable(0f) }
+    PredictiveBackHandler(stack.size > 1 && stack.last() !is Route.Play) { progress ->
+        try {
+            progress.collect { away.snapTo(it.progress) }
+            back()
+            away.snapTo(0f)
+        } catch (_: CancellationException) {
+            away.snapTo(0f)
         }
     }
 
-    WeaveScreens(screens) { route ->
+    AnimatedContent(
+        stack.last(),
+        Modifier.fillMaxSize().graphicsLayer {
+            scaleX = 1f - 0.08f * away.value
+            scaleY = scaleX
+            alpha = 1f - 0.4f * away.value
+        },
+        transitionSpec = { fadeIn(tween(170, delayMillis = 60)) togetherWith fadeOut(tween(110)) },
+        label = "screen",
+    ) { route ->
         when (route) {
-            BraineRoute.Tabs -> WeaveScaffold(
-                topBar = {
-                    // One top bar instance across tabs: the title and one-line subtitle keep the bar the
-                    // same height on every tab, so switching tabs never shifts or re-lays out the page.
-                    val title = when (tab) {
-                        Tab.HOME -> "Braine"
-                        Tab.STATS -> "Progress"
-                        Tab.SETTINGS -> "Settings"
-                    }
-                    val subtitle = when (tab) {
-                        Tab.HOME -> greeting()
-                        Tab.STATS -> "Training at a glance"
-                        Tab.SETTINGS -> "App preferences"
-                    }
-                    WeaveTopBar(title, subtitle = subtitle, largeTitle = true)
-                },
-                bottomBar = {
-                    WeaveNavBar(
-                        items = listOf(
-                            WeaveNavItem(Tab.HOME, "Train", Weave.icons.sparkles),
-                            WeaveNavItem(Tab.STATS, "Progress", Weave.icons.chartBar),
-                            WeaveNavItem(Tab.SETTINGS, "Settings", Weave.icons.settings),
-                        ),
-                        selected = tab,
-                        onSelect = { tab = it },
-                    )
-                },
-            ) {
-                WeaveTabScreens(tab) { selectedTab ->
-                    when (selectedTab) {
-                        Tab.HOME -> HomeScreen(state, onOpenGame = { screens.push(BraineRoute.Intro(it)) })
-                        Tab.STATS -> StatsScreen(state)
-                        Tab.SETTINGS -> SettingsScreen(
-                            settings = state.settings,
-                            versionName = versionName,
-                            onChange = { f -> repo.updateSettings(f); Reminder.sync(context) },
-                            onReminderToggle = { on ->
-                                if (on && Build.VERSION.SDK_INT >= 33) {
-                                    notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    repo.updateSettings { it.copy(reminderEnabled = on) }
-                                    Reminder.sync(context)
-                                }
-                            },
-                            onReset = { repo.resetProgress() },
-                        )
-                    }
-                }
-            }
-
-            is BraineRoute.Intro -> GameIntroScreen(
-                game = route.game,
-                state = state,
-                difficulty = difficulty,
-                onDifficulty = { difficulty = it },
-                onStart = { lvl ->
-                    if (state.settings.difficulty != difficulty) {
-                        repo.updateSettings { it.copy(difficulty = difficulty) }
-                    }
-                    replaceTop(BraineRoute.Play(route.game, difficulty, lvl))
-                },
-                onBack = { screens.pop() },
+            Route.Table -> HomeScreen(
+                state, hand,
+                onOpen = { stack += Route.Rules(it) },
+                onAllCards = { stack += Route.AllCards },
+                onBox = { stack += Route.Box },
             )
 
-            is BraineRoute.Play -> PlayScreen(
+            Route.AllCards -> AllCardsScreen(state, onOpen = { stack += Route.Rules(it) }, onBack = ::back)
+
+            Route.Box -> BoxScreen(
+                settings = state.settings,
+                versionName = versionName,
+                onChange = { change ->
+                    repo.updateSettings(change)
+                    Reminder.sync(context)
+                },
+                onReminder = { on ->
+                    if (on && Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else {
+                        repo.updateSettings { it.copy(reminderEnabled = on) }
+                        Reminder.sync(context)
+                    }
+                },
+                onStartOver = repo::resetProgress,
+                onBack = ::back,
+            )
+
+            is Route.Rules -> RulesScreen(
+                game = route.game,
+                stats = state.statsFor(route.game),
+                stake = state.settings.difficulty,
+                onStake = { d -> repo.updateSettings { it.copy(difficulty = d) } },
+                onDeal = { level -> replaceTop(Route.Play(route.game, state.settings.difficulty, level)) },
+                onBack = ::back,
+            )
+
+            is Route.Play -> PlayScreen(
                 game = route.game,
                 difficulty = route.difficulty,
                 startLevel = route.startLevel,
+                best = state.statsFor(route.game).bestLevel,
                 haptics = state.settings.haptics,
-                onFinished = { score, level, acc ->
-                    val best = repo.recordSession(route.game, route.difficulty, score, level)
-                    replaceTop(
-                        BraineRoute.Result(route.game, route.difficulty, route.startLevel, score, level, acc, best)
-                    )
+                onFinished = { score, level, accuracy ->
+                    val old = state.statsFor(route.game)
+                    repo.recordSession(route.game, route.difficulty, score, level)
+                    replaceTop(Route.End(route.game, route.difficulty, score, level, accuracy, old.bestLevel, old.bestScore))
                 },
-                onAbandon = { screens.pop() },
+                onAbandon = ::backToTable,
             )
 
-            is BraineRoute.Result -> ResultScreen(
+            is Route.End -> EndScreen(
                 game = route.game,
                 score = route.score,
                 level = route.level,
                 accuracy = route.accuracy,
-                newBest = route.newBest,
+                oldLevel = route.oldLevel,
+                oldScore = route.oldScore,
                 state = state,
-                onPlayAgain = { replaceTop(BraineRoute.Play(route.game, route.difficulty, route.startLevel)) },
-                onHome = { screens.pop() },
+                onAgain = {
+                    replaceTop(Route.Play(route.game, route.difficulty, state.statsFor(route.game).resumeLevel))
+                },
+                onTable = ::backToTable,
             )
         }
     }

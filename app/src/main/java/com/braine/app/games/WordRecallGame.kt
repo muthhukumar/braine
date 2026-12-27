@@ -3,10 +3,7 @@ package com.braine.app.games
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,20 +20,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import com.muthukumar.weave.Weave
-import com.muthukumar.weave.WeaveSurface
-import com.muthukumar.weave.components.WeaveButton
-import com.muthukumar.weave.components.WeaveButtonSize
-import com.muthukumar.weave.components.WeaveChip
-import com.muthukumar.weave.components.WeaveIcon
-import com.muthukumar.weave.components.WeaveText
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.braine.app.logic.WordDeck
+import com.braine.app.table.BlankCard
+import com.braine.app.table.Colors
+import com.braine.app.table.Key
+import com.braine.app.table.Piece
+import com.braine.app.table.Type
+import com.braine.app.table.Words
+import com.braine.app.table.suit
+
+private const val REVIEW_MS = 3000L
 
 /** Show a list of words one at a time, then pick them out from a mix with distractors. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WordRecallGame(session: GameSession) {
+    val deck = remember { WordDeck(WORDS) }
     var round by remember { mutableIntStateOf(0) }
     var words by remember { mutableStateOf(listOf<String>()) }
     var options by remember { mutableStateOf(listOf<String>()) }
@@ -49,10 +49,9 @@ fun WordRecallGame(session: GameSession) {
     LaunchedEffect(round) {
         val level = session.level
         val count = (level + 2).coerceAtMost(16)
-        val pool = WORDS.shuffled()
-        words = pool.take(count)
-        val distractors = pool.drop(count).take(count.coerceAtLeast(4))
-        options = (words + distractors).shuffled()
+        val dealt = deck.deal(count + count.coerceAtLeast(4))
+        words = dealt.take(count)
+        options = dealt.shuffled()
         selected = emptySet()
         phase = WrPhase.READY
         session.delayPlay(700)
@@ -71,149 +70,75 @@ fun WordRecallGame(session: GameSession) {
     fun finish() {
         val missed = words.count { it !in selected }
         val wrong = selected.count { it !in words }
-        val allowed = session.level / 6
-        passed = missed + wrong <= allowed
+        passed = missed + wrong <= session.level / 6
         phase = WrPhase.REVIEW
-        if (passed) session.success(points = 10 + words.size) else session.fail()
+        if (passed) session.success(points = 10 + words.size) else session.fail(REVIEW_MS)
     }
 
     LaunchedEffect(phase) {
         if (phase == WrPhase.REVIEW && !session.isOver) {
-            session.delayPlay(if (passed) 1200 else 2800)
+            session.delayPlay(if (passed) 1100 else REVIEW_MS)
             round++
         }
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        PhaseLabel(
-            when (phase) {
-                WrPhase.READY -> "Remember ${words.size} words"
-                WrPhase.SHOW -> "Word ${index + 1} of ${words.size}"
-                WrPhase.PICK -> "Select the words you saw · ${selected.size} picked"
-                WrPhase.REVIEW -> if (passed) "Great recall!" else "Not quite — see the marked words"
-            },
-            color = when {
-                phase == WrPhase.REVIEW && passed -> Weave.colors.successText
-                phase == WrPhase.REVIEW -> Weave.colors.dangerText
-                phase == WrPhase.PICK -> Weave.colors.paletteColor(1)
-                else -> Weave.colors.textSecondary
-            },
-        )
-        if (phase == WrPhase.READY || phase == WrPhase.SHOW) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                WeaveText(
-                    current ?: "",
-                    style = Weave.type.numeral,
-                    color = Weave.colors.paletteColor(1),
-                )
-            }
-        } else {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                FlowRow(
-                    Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Weave.space.space2, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(Weave.space.space2),
-                ) {
-                    if (phase == WrPhase.REVIEW) {
-                        // Review only the words that matter: what you got, what you missed, what you mispicked.
-                        options.forEach { w ->
-                            val seen = w in words
-                            val isSel = w in selected
-                            if (seen || isSel) {
-                                key(w) {
-                                    RecallReviewTile(
-                                        word = w,
-                                        mark = when {
-                                            isSel && seen -> RecallMark.CORRECT
-                                            isSel -> RecallMark.WRONG
-                                            else -> RecallMark.MISSED
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        options.forEach { w ->
-                            key(w) {
-                                val isSel = w in selected
-                                WeaveChip(
-                                    text = w,
-                                    selected = isSel,
-                                    onClick = { selected = if (isSel) selected - w else selected + w },
-                                    enabled = phase == WrPhase.PICK,
-                                )
-                            }
+        when (phase) {
+            WrPhase.READY -> Say("Remember these", "${words.size} words")
+            WrPhase.SHOW -> Say("Remember these", "${index + 1} of ${words.size}")
+            WrPhase.PICK -> Say("Which did you see?", "${selected.size} of ${words.size}", Tone.TURN)
+            WrPhase.REVIEW -> if (passed) Say("You take it", "Up to level ${session.level}", Tone.GOOD)
+            else Say("Not quite", "Ringed: missed. Red: never shown", Tone.BAD)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            if (phase == WrPhase.READY || phase == WrPhase.SHOW) {
+                BlankCard(290.dp, session.game.skill.suit.ink, height = 168.dp) {
+                    Words(current.orEmpty(), Type.print(48f), color = session.game.skill.suit.ink, maxLines = 1)
+                }
+            } else FlowRow(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                val review = phase == WrPhase.REVIEW
+                options.forEach { w ->
+                    key(w) {
+                        val on = w in selected
+                        val seen = w in words
+                        val wrong = review && on && !seen
+                        Piece(
+                            Modifier.height(48.dp),
+                            face = if (wrong) Colors.red else if (on) Colors.gold else Colors.card,
+                            edge = if (wrong) Colors.redEdge else if (on) Colors.goldEdge else Colors.cardEdge,
+                            corner = 10.dp,
+                            thick = 4.dp,
+                            down = on,
+                            ring = if (review && seen && !on) Colors.gold else Color.Unspecified,
+                            label = when {
+                                wrong -> "$w, never shown"
+                                review && seen && !on -> "$w, missed"
+                                on -> "$w, picked"
+                                else -> w
+                            },
+                            enabled = !review,
+                            onClick = { selected = if (on) selected - w else selected + w },
+                        ) {
+                            Words(w, Type.text(16f), Modifier.padding(horizontal = 14.dp), color = if (wrong) Colors.card else Colors.ink)
                         }
                     }
                 }
             }
         }
-        Spacer(Modifier.height(Weave.space.space3))
-        WeaveButton(
-            text = "Done",
-            onClick = { finish() },
-            modifier = Modifier.fillMaxWidth(),
+        Key(
+            "That's all of them",
+            onClick = ::finish,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp).padding(horizontal = 8.dp),
             enabled = phase == WrPhase.PICK && selected.isNotEmpty(),
-            size = WeaveButtonSize.Large,
-            fullWidth = true,
         )
-        Spacer(Modifier.height(Weave.space.space6))
     }
 }
 
 private enum class WrPhase { READY, SHOW, PICK, REVIEW }
-
-private enum class RecallMark { CORRECT, WRONG, MISSED }
-
-/** A word marked up for the end-of-round review: icon + word on a status-tinted tile. */
-@Composable
-private fun RecallReviewTile(word: String, mark: RecallMark) {
-    val colors = Weave.colors
-    val ground = when (mark) {
-        RecallMark.CORRECT -> colors.successSubtle
-        RecallMark.WRONG -> colors.dangerSubtle
-        RecallMark.MISSED -> colors.warningSubtle
-    }
-    val border = when (mark) {
-        RecallMark.CORRECT -> colors.success
-        RecallMark.WRONG -> colors.danger
-        RecallMark.MISSED -> colors.warning
-    }
-    val ink = when (mark) {
-        RecallMark.CORRECT -> colors.successText
-        RecallMark.WRONG -> colors.dangerText
-        RecallMark.MISSED -> colors.warningText
-    }
-    val icon = when (mark) {
-        RecallMark.CORRECT -> Weave.icons.check
-        RecallMark.WRONG -> Weave.icons.close
-        RecallMark.MISSED -> Weave.icons.warning
-    }
-    val description = when (mark) {
-        RecallMark.CORRECT -> "Correct: $word"
-        RecallMark.WRONG -> "Picked but not shown: $word"
-        RecallMark.MISSED -> "Missed: $word"
-    }
-    WeaveSurface(
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        shape = Weave.shapes.control,
-        ground = ground,
-        contentColor = ink,
-        border = border,
-        borderWidth = Weave.stroke.hairline,
-    ) {
-        Row(
-            Modifier.padding(horizontal = Weave.space.space3, vertical = Weave.space.space2),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Weave.space.space1),
-        ) {
-            WeaveIcon(icon, contentDescription = null, tint = ink, size = Weave.size.iconSm)
-            WeaveText(word, style = Weave.type.label, color = ink)
-        }
-    }
-}
 
 private val WORDS = listOf(
     "apple", "river", "candle", "tiger", "window", "pencil", "garden", "rocket", "mirror", "bottle",

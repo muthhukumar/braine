@@ -40,7 +40,10 @@ data class BrainState(
 
     fun statsFor(game: GameId) = stats[game] ?: GameStats()
 
-    /** Three games picked for today, rotating through skills. Deterministic per date. */
+    /**
+     * The games dealt for today: as many as the daily goal, the first three from different skills.
+     * Deterministic per date, and changing the goal adds or takes away cards without swapping the others.
+     */
     fun dailyWorkout(day: Long = LocalDate.now().toEpochDay()): List<GameId> {
         val rnd = java.util.Random(day * 7919)
         val bySkill = GameId.entries.groupBy { it.skill }.values.shuffled(rnd)
@@ -50,7 +53,7 @@ data class BrainState(
             picks[0] = GameId.entries.filter { it.skill == Skill.WORKING_MEMORY }
                 .random(kotlin.random.Random(day))
         }
-        return picks
+        return (picks + (GameId.entries - picks.toSet()).shuffled(rnd)).take(settings.dailyGoal)
     }
 }
 
