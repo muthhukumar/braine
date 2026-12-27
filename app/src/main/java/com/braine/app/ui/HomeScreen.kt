@@ -3,6 +3,7 @@ package com.braine.app.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -28,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -211,17 +215,23 @@ private fun Deal(state: BrainState, dealt: List<GameId>, played: Set<GameId>, on
 private fun Hand(state: BrainState, cards: List<GameId>, place: MutableFloatState, onOpen: (GameId) -> Unit) {
     if (cards.isEmpty()) return
     val last = cards.lastIndex.toFloat()
-    val at = remember(cards) { Animatable(place.floatValue.coerceIn(0f, last)) }
-    val front by remember(cards) { derivedStateOf { at.value.roundToInt() } }
+    val at = remember(cards) { mutableFloatStateOf(place.floatValue.roundToInt().toFloat().coerceIn(0f, last)) }
+    val front by remember(cards) { derivedStateOf { at.floatValue.roundToInt() } }
+    var from by remember(cards) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val pitch = with(LocalDensity.current) { 46.dp.toPx() }
     val tick = LocalTick.current
+    // The finger moves the cards itself, in the same frame. Anything queued here would arrive after the
+    // finger is up and stop the glide between two cards.
+    val drag = rememberDraggableState { dx -> at.floatValue = (at.floatValue - dx / pitch).coerceIn(0f, last) }
 
-    suspend fun settle(on: Int) {
-        place.floatValue = on.toFloat()
-        at.animateTo(on.toFloat(), spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+    /** Glides to a card, starting at the [speed] the hand already has. A finger takes over at any moment. */
+    suspend fun glide(to: Int, speed: Float, stiffness: Float) = drag.drag {
+        place.floatValue = to.toFloat()
+        animate(at.floatValue, to.toFloat(), speed, spring(Spring.DampingRatioNoBouncy, stiffness)) { value, _ ->
+            at.floatValue = value.coerceIn(0f, last)
+        }
     }
-    LaunchedEffect(front) { place.floatValue = front.toFloat() }
 
     Box(
         Modifier
@@ -229,11 +239,12 @@ private fun Hand(state: BrainState, cards: List<GameId>, place: MutableFloatStat
             .navigationBarsPadding()
             .height(232.dp)
             .draggable(
-                rememberDraggableState { dx -> scope.launch { at.snapTo((at.value - dx / pitch).coerceIn(0f, last)) } },
+                drag,
                 Orientation.Horizontal,
-                onDragStopped = { speed ->
-                    // Where the drag would coast to, and then the nearest card.
-                    settle((at.value - speed / pitch * 0.14f).coerceIn(0f, last).roundToInt())
+                onDragStarted = { from = front },
+                onDragStopped = { velocity ->
+                    val speed = -velocity / pitch
+                    glide(cardAfterDrag(from, at.floatValue, speed, cards.lastIndex), speed, Spring.StiffnessLow)
                 },
             ),
         contentAlignment = Alignment.TopCenter,
@@ -241,10 +252,14 @@ private fun Hand(state: BrainState, cards: List<GameId>, place: MutableFloatStat
         cards.forEachIndexed { i, game ->
             Box(
                 Modifier
-                    .zIndex(40f - abs(i - front))
+                    // Read while placing, so passing a card only reorders them and composes nothing.
+                    .layout { card, limits ->
+                        val placed = card.measure(limits)
+                        layout(placed.width, placed.height) { placed.place(0, 0, zIndex = 40f - abs(i - front)) }
+                    }
                     .padding(top = 44.dp)
                     .graphicsLayer {
-                        val d = i - at.value
+                        val d = i - at.floatValue
                         val near = (1f - abs(d)).coerceAtLeast(0f)
                         transformOrigin = TransformOrigin(0.5f, 420f / 164f)
                         rotationZ = d * 7.4f + sign(d) * minOf(1f, abs(d)) * 5f
@@ -255,10 +270,21 @@ private fun Hand(state: BrainState, cards: List<GameId>, place: MutableFloatStat
                     }
                     .clickable(null, null, role = Role.Button) {
                         tick()
-                        if (i == front) onOpen(game) else scope.launch { settle(i) }
+                        if (i == front) onOpen(game) else scope.launch { glide(i, 0f, Spring.StiffnessMediumLow) }
                     }
                     .semantics { contentDescription = game.title },
             ) { GameCard(game, state.statsFor(game).bestLevel, 112.dp) }
         }
     }
+}
+
+/**
+ * The card a drag ends on: the one nearest to where the hand would coast to. A short drag that wouldn't
+ * reach the next card still turns to it, so it never feels ignored.
+ */
+internal fun cardAfterDrag(from: Int, at: Float, speed: Float, last: Int): Int {
+    val coast = at + speed * 0.16f
+    val nearest = coast.roundToInt()
+    val card = if (nearest == from && abs(coast - from) > 0.2f) from + sign(coast - from).toInt() else nearest
+    return card.coerceIn(0, last)
 }

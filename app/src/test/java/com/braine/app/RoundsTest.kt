@@ -13,6 +13,7 @@ import com.braine.app.logic.N_BACK_SLIPS
 import com.braine.app.logic.WordDeck
 import com.braine.app.logic.nBackBlock
 import com.braine.app.logic.nextClash
+import com.braine.app.ui.cardAfterDrag
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -120,5 +121,16 @@ class RoundsTest {
                 assertEquals(full.take(goal), BrainState(settings = Settings(dailyGoal = goal)).dailyWorkout(day))
             }
         }
+    }
+
+    @Test
+    fun aDragThroughTheHandEndsOnACard() {
+        assertEquals("a slow drag ends on the nearest card", 8, cardAfterDrag(from = 5, at = 8.3f, speed = 0f, last = 12))
+        assertEquals("a short drag still turns to the next", 6, cardAfterDrag(from = 5, at = 5.3f, speed = 0f, last = 12))
+        assertEquals("and to the one before", 4, cardAfterDrag(from = 5, at = 4.7f, speed = 0f, last = 12))
+        assertEquals("a touch that barely moved stays", 5, cardAfterDrag(from = 5, at = 5.1f, speed = 0f, last = 12))
+        assertEquals("a flick coasts on", 9, cardAfterDrag(from = 5, at = 6f, speed = 20f, last = 12))
+        assertEquals("and stops at the last card", 12, cardAfterDrag(from = 10, at = 11f, speed = 60f, last = 12))
+        assertEquals(0, cardAfterDrag(from = 0, at = 0f, speed = -30f, last = 12))
     }
 }

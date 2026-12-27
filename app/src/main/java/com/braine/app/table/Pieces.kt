@@ -155,6 +155,9 @@ fun DrawScope.cross(color: Color, stroke: Float) {
 
 // --------------------------------------------------------------------------------- Chips
 
+/** What a mistake costs. The second character asks for a printed heart; without it Android draws a red emoji. */
+const val HEART = "♥\uFE0E"
+
 /** A chip seen from above, with its edge and shadow below it. */
 fun DrawScope.chip(color: Color, center: Offset = this.center, radius: Float = size.minDimension / 2) {
     val r = radius

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.braine.app.logic.Moves
+import com.braine.app.table.HEART
 import com.braine.app.table.Key
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -96,7 +97,7 @@ fun <P : Any> PuzzleGame(
             p == null -> Say("Setting the board", rule)
             done -> Say("Solved in ${clock(seconds)}", "Up to level ${session.level}", Tone.GOOD)
             revealed -> Say("This was it", "Look as long as you like", Tone.BAD)
-            else -> Say(goal, "${clock(seconds)} · $rule")
+            else -> Say(goal, "${clock(seconds)} · $rule", spoken = rule)
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (p == null || moves == null) Tray(Modifier.fillMaxWidth().aspectRatio(1f)) {}
@@ -118,7 +119,7 @@ fun <P : Any> PuzzleGame(
                 else -> {
                     Key("Undo", { moves?.undo() }, Modifier.weight(1f), enabled = moves?.canUndo == true, size = 18f)
                     Key("Clear", { moves?.clear() }, Modifier.weight(1f), enabled = moves?.canClear == true, size = 18f)
-                    Key(if (sure) "Sure? −♥" else "Give up", {
+                    Key(if (sure) "Sure? −$HEART" else "Give up", {
                         if (sure) {
                             revealed = true
                             session.looking = true

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.braine.app.table.BlankCard
 import com.braine.app.table.Colors
+import com.braine.app.table.HEART
 import com.braine.app.table.NumberPad
 import com.braine.app.table.Piece
 import com.braine.app.table.Type
@@ -142,7 +143,7 @@ fun MentalMathGame(session: GameSession) {
                 Piece(m, Colors.slot, Colors.clothDeep, enabled = ready && result == null, onClick = {
                     result = false
                     session.fail(REVIEW_MS)
-                }) { Words("Skip −♥", Type.text(15f)) }
+                }) { Words("Skip −$HEART", Type.text(15f)) }
             },
         )
     }

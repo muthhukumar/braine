@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -50,6 +51,7 @@ import com.braine.app.table.Chip
 import com.braine.app.table.CloseButton
 import com.braine.app.table.Colors
 import com.braine.app.table.GameCard
+import com.braine.app.table.HEART
 import com.braine.app.table.Piece
 import com.braine.app.table.Type
 import com.braine.app.table.Words
@@ -119,7 +121,7 @@ private fun LifeChip(lost: Boolean) {
             rotationZ = away * 160f
             alpha = 1f - ((away - 0.55f) / 0.45f).coerceIn(0f, 1f)
         },
-        text = "♥",
+        text = HEART,
     )
 }
 
@@ -156,11 +158,17 @@ private fun BoxScope.Winnings(session: GameSession, onBanked: (Int) -> Unit, ban
 
 enum class Tone(val color: Color) { PLAIN(Colors.card), TURN(Colors.gold), GOOD(Colors.gold), BAD(Colors.alarm) }
 
-/** What is going on, above the board: a few printed words, and the detail under them. */
+/**
+ * What is going on, above the board: a few printed words, and the detail under them. A screen reader says it
+ * whenever it changes, so a [detail] with a running clock needs a [spoken] one without it.
+ */
 @Composable
-fun Say(title: String, detail: String = "", tone: Tone = Tone.PLAIN) {
+fun Say(title: String, detail: String = "", tone: Tone = Tone.PLAIN, spoken: String = detail) {
     Column(
-        Modifier.fillMaxWidth().height(74.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        Modifier.fillMaxWidth().height(74.dp).clearAndSetSemantics {
+            contentDescription = if (spoken.isEmpty()) title else "$title. $spoken"
+            liveRegion = LiveRegionMode.Polite
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
