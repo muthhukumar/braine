@@ -6,13 +6,13 @@ you get further than ever, your card gets a higher number.
 
 <table>
 <tr>
-<td align="center" valign="top" width="260"><picture><source media="(prefers-color-scheme: dark)" srcset="design/screenshots/home.webp"><source media="(prefers-color-scheme: light)" srcset="design/screenshots/home-light.webp"><img src="design/screenshots/home.webp" width="240" alt="Braine Train tab showing a 1/3 daily goal ring, streak and points tiles, a Start today's workout button, and today's three-game workout"></picture><br><sub>Train: daily goal ring, streak, today's points, and your three-game workout</sub></td>
-<td align="center" valign="top" width="260"><picture><source media="(prefers-color-scheme: dark)" srcset="design/screenshots/zip.webp"><source media="(prefers-color-scheme: light)" srcset="design/screenshots/zip-light.webp"><img src="design/screenshots/zip.webp" width="240" alt="Braine Zip logic puzzle at Level 5 Normal on a 6x6 grid with numbered checkpoints 1 to 8, amber walls, and a line dragged through the cells"></picture><br><sub>Zip: drag one line from 1 through every cell and avoid amber walls</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/progress.webp" width="240" alt="Braine Progress tab showing streak, total points, and session tiles, a 14-day bar chart, and a 10-week activity heatmap"><br><sub>Progress: streak and session totals, 14-day bar chart, and 10-week activity grid</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/home.webp" width="240" alt="Braine on a green card table: a stack of chips for 18 days in a row, three cards dealt for today, and the other games fanned out as a hand of cards"><br><sub>The table: today's cards in the middle, the rest of the deck in your hand</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/queens.webp" width="240" alt="A Queens board of coloured regions with four crowns placed and crosses in the other squares, under three red chips"><br><sub>A round: three chips to lose, and pieces on the cloth</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/end.webp" width="240" alt="The Queens card with a gold 7 stamped in its corner, above 548 points and the words The most you have won with it"><br><sub>The end: a new best level is stamped on your card</sub></td>
 </tr>
 </table>
 
-<p align="center"><sub>Screenshots are from the Android emulator and show made-up data. Train and Zip switch between light and dark themes to match GitHub.</sub></p>
+<p align="center"><sub>Screenshots are from the Android emulator and show made-up data.</sub></p>
 
 > [!IMPORTANT]
 > **This is a self-hosted template, not a hosted service.**
@@ -61,12 +61,12 @@ every move can be undone, and giving up costs a chip and shows the answer.
 Also included: days in a row, one to eight cards dealt a day, all cards laid out with their best levels,
 and an optional daily reminder.
 
-**Game list and skills**
+**The cards**
 
 <table>
 <tr>
-<td align="center" valign="top" width="260"><img src="design/screenshots/games.webp" width="240" alt="Braine Train tab scrolled to All games, listing 13 games including N-Back, Digit Span, Reverse Span, Sequence, Pattern Grid, Color Clash, Pairs, Blind Path, and Code Breaker with skill labels and best levels"><br><sub>All games: the other 13 games below today's 3 workout games, with each skill and your best level</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/skills.webp" width="240" alt="Braine Progress tab scrolled to Skills showing 15-step level bars for Working Memory, Short-term Memory, Visual Memory, Attention, Processing, and Logic, above N-Back and Digit Span cards with sparklines"><br><sub>Skills and game cards: level bars for all six skills and recent score sparklines for each game</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/all-cards.webp" width="240" alt="All cards laid out by skill on the cloth, each with its best level in the corner, under totals for days in a row, points and games"><br><sub>All cards: the deck by what it trains, with your best levels</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/rules.webp" width="240" alt="The Queens card turned over, with its rules, best level and score, and three chips for easy, normal and hard"><br><sub>The rules: read how it's played, and choose what you play for</sub></td>
 </tr>
 </table>
 
@@ -74,9 +74,9 @@ and an optional daily reminder.
 
 <table>
 <tr>
-<td align="center" valign="top" width="260"><img src="design/screenshots/n-back.webp" width="240" alt="Braine N-Back game at Level 6 Normal, showing a 2-back 3x3 grid with the top-right square lit purple and a MATCH button below"><br><sub>N-Back: watch squares light up and tap MATCH when one repeats from N steps back</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/color-clash.webp" width="240" alt="Braine Color Clash game at Level 6 Normal with two hearts left, showing the word PURPLE in green ink under Tap the INK colour and five colour buttons"><br><sub>Color Clash: tap the ink colour, not the word, before the timer runs out</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/code-breaker.webp" width="240" alt="Braine Code Breaker game at Level 6 Normal with guess 1 hidden as remember it, guesses 2 and 3 shown with peg clues, four empty slots, and six colour pegs"><br><sub>Code Breaker: guess the hidden colour code; older guesses hide from level 5</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/n-back.webp" width="240" alt="N-Back with one of nine tiles lit in gold and a Match button, asking Same as 3 ago?"><br><sub>N-Back: tap Match when a tile repeats from N steps back</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/color-clash.webp" width="240" alt="Color Clash showing the word YELLOW in red ink above buttons for red, blue, green and yellow"><br><sub>Color Clash: tap the ink, not the word, before the time runs out</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/code-breaker.webp" width="240" alt="Code Breaker with the first guess covered and two older guesses with their clues"><br><sub>Code Breaker: guess the hidden colours; older guesses get covered from level 5</sub></td>
 </tr>
 </table>
 
@@ -84,9 +84,9 @@ and an optional daily reminder.
 
 <table>
 <tr>
-<td align="center" valign="top" width="260"><img src="design/screenshots/queens.webp" width="240" alt="Braine Queens puzzle at Level 4 Normal on a 7x7 grid with coloured regions, crowns, and cross notes"><br><sub>Queens: one crown per row, column, and colour region with none touching; tap once for an × note</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/tango.webp" width="240" alt="Braine Tango puzzle at Level 4 Normal on a 6x6 grid with sun and moon tiles and amber equals and cross clues"><br><sub>Tango: balance suns and moons in each row and column using = (same) and × (opposite) clues</sub></td>
-<td align="center" valign="top" width="260"><img src="design/screenshots/sudoku.webp" width="240" alt="Braine Mini Sudoku puzzle at Level 5 Normal on a 6x6 grid with 2x3 boxes, number buttons 1 to 6, and an Erase button"><br><sub>Mini Sudoku: fill every row, column, and box with each number once (4×4 first, then 6×6)</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/tango.webp" width="240" alt="A Tango board half filled with suns and moons and two opposite signs"><br><sub>Tango: as many suns as moons in every row and column, never three side by side</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/zip.webp" width="240" alt="A Zip board with a gold line drawn through the tiles from 1 to 3"><br><sub>Zip: one line from 1 through every tile, in order</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/sudoku.webp" width="240" alt="A 4 by 4 Mini Sudoku half filled, with number keys below"><br><sub>Mini Sudoku: every number once in each row, column and box (4×4 first, then 6×6)</sub></td>
 </tr>
 </table>
 
