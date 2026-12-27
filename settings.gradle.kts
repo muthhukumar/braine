@@ -1,9 +1,12 @@
-// Weave (the design system) comes from GitHub Packages, or, with `weave.local=true` in local.properties,
-// straight from the Weave sources (default ../weave, or set weave.dir). Published builds need the
-// Weave packages token: gpr.key, WEAVE_PACKAGES_TOKEN, or ~/.config/weave/packages-token.
+// Weave (the design system) is built from the checkout beside this repo (../weave, or weave.dir in
+// local.properties) when that directory exists, or when local.properties says weave.local=true.
+// Set weave.local=false to use the published Weave packages from GitHub Packages instead; that
+// needs a token: gpr.key, WEAVE_PACKAGES_TOKEN, or ~/.config/weave/packages-token.
 pluginManagement {
     val local = java.util.Properties().apply { file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
-    if (local.getProperty("weave.local") == "true") includeBuild((local.getProperty("weave.dir") ?: "../weave") + "/build-logic")
+    val dir = local.getProperty("weave.dir") ?: "../weave"
+    val localBuild = local.getProperty("weave.local")?.toBoolean() ?: file(dir).isDirectory
+    if (localBuild) includeBuild("$dir/build-logic")
     repositories {
         google()
         mavenCentral()
@@ -23,9 +26,9 @@ pluginManagement {
 }
 
 val local = java.util.Properties().apply { file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
-val weaveLocal = local.getProperty("weave.local") == "true"
 val weaveDir = local.getProperty("weave.dir") ?: "../weave"
-/** The Weave release this app builds against. One line to upgrade. */
+val weaveLocal = local.getProperty("weave.local")?.toBoolean() ?: file(weaveDir).isDirectory
+/** The Weave release this app builds against when no local checkout is present. One line to upgrade. */
 val weaveVersion = "0.5.0"
 
 dependencyResolutionManagement {
@@ -60,7 +63,9 @@ if (weaveLocal) {
             for (module in listOf("foundation", "components", "components-extended", "components-data", "testing")) {
                 substitute(module("com.muthukumar.weave:weave-$module")).using(project(":$module"))
             }
-            for (theme in File(weaveDir, "themes").listFiles().orEmpty().filter { it.isDirectory }.map { it.name }) {
+            val weaveSettings = File(weaveDir, "settings.gradle.kts").takeIf { it.isFile }?.readText().orEmpty()
+            val weaveThemes = Regex(""":themes:([A-Za-z0-9_-]+)""").findAll(weaveSettings).map { it.groupValues[1] }.toSet()
+            for (theme in weaveThemes) {
                 substitute(module("com.muthukumar.weave:weave-theme-$theme")).using(project(":themes:$theme"))
             }
         }

@@ -1,11 +1,11 @@
 # release-apk.yml: build a signed release APK on every push to main and publish it as a GitHub
-# Release, which Parcel installs. Copy into <app-repo>/.github/workflows/ (see REPO_SETUP.md).
+# Release.
 #
 # Triggers:
 #   - push to main (code changes)     → Release "v<versionName>-<run>"
 #   - push a tag like v1.4.0          → Release "v1.4.0"
 #   - Actions tab → Run workflow      → Release from the chosen branch
-# Docs-only pushes (Markdown, design/) don't release, to save Actions minutes on private repos.
+# Docs-only pushes (Markdown, design/) don't release, to save Actions minutes.
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   RELEASE_KEYSTORE_BASE64   base64 of the app's release keystore file
@@ -51,7 +51,7 @@ jobs:
 
       - name: What changed
         run: |
-          # One line per commit since the last release, newest first. Parcel shows them, and home says the first one.
+          # One line per commit since the last release, newest first. The release notes show them.
           LAST="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
           git log --no-merges --max-count=30 --format='- %s' "${LAST:+$LAST..}HEAD" > "$RUNNER_TEMP/news.md"
           cat "$RUNNER_TEMP/news.md"
@@ -91,7 +91,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [[ -z "$KEYSTORE_B64" ]]; then
-            echo "::error::RELEASE_KEYSTORE_BASE64 is not set. Parcel can't install APKs signed with another key."
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not set. Installed apps must be signed with the same key."
             exit 1
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"

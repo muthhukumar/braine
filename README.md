@@ -1,9 +1,23 @@
 # Braine
 
 An offline Android brain-training app. Sixteen short games, a daily workout and progress charts, all
-computed on the device. Built with [Weave](../../weave), the shared Jetpack Compose design system.
+computed on the device. Built with [Weave](https://github.com/muthhukumar/weave-android), the shared
+Jetpack Compose design system.
 
-**Status:** personal project, private repo. Android only. No network code, no accounts, no analytics.
+> [!IMPORTANT]
+> **This is a self-hosted template, not a hosted service.**
+>
+> I built Braine for my own use and publish the source so you can run your own copy.
+>
+> - There is **no public instance**, no sign-up, and no account you can use.
+> - I **do not provide** credentials, API keys, or access to anything of mine.
+> - Prebuilt APKs may be published under [Releases](https://github.com/muthhukumar/braine/releases), signed with my key and provided as-is. You can also build the app yourself.
+> - It is provided **as-is**: no uptime, support, or update guarantee.
+>
+> Braine is fully offline, so there is nothing to connect. Build it, install it, use it.
+
+**Status:** personal project, published as open source. Android only. No network code, no accounts,
+no analytics.
 
 ## What's inside
 
@@ -55,31 +69,46 @@ Android app ──► Weave (design system) ──► local storage on the devic
 
 | | Required | Notes |
 |---|---|---|
-| JDK | 17 | Homebrew `openjdk@17` on this machine |
+| JDK | 25 | Bundled with Android Studio (JBR 25) |
+| Android Studio | Latest stable | Or the command-line SDK |
 | Android device | 8.0+ (`minSdk` 26) | `targetSdk` 37 |
 | Gradle | 9.9.1 | Wrapper included |
-| Weave packages token | read-only GitHub Packages | `~/.config/weave/packages-token` locally, `WEAVE_PACKAGES_TOKEN` in CI |
+| Weave checkout | sibling `../weave` | This repo builds Weave from source when `../weave` exists |
 
-To build against the local Weave checkout instead of the published packages, set
-`weave.local=true` in `local.properties` (the default `weave.dir` is `../weave`).
+The build uses the local [Weave](https://github.com/muthhukumar/weave-android) checkout beside this
+repo (`../weave`). Set `weave.local=false` in `local.properties` to use the published Weave
+packages from GitHub Packages instead (needs a `read:packages` token: `gpr.key`,
+`WEAVE_PACKAGES_TOKEN`, or `~/.config/weave/packages-token`).
 
-## Build and run
+## Build and install
 
 ```bash
+git clone https://github.com/muthhukumar/braine.git
+git clone https://github.com/muthhukumar/weave-android.git weave
+cd braine
+
 ./gradlew :app:testDebugUnitTest :app:assembleDebug -PnoBump
-kit emu launch app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Release builds are signed with `braine-release.keystore` (via the git-ignored
-`keystore.properties`). Do not commit either file.
+Release builds are signed with **your** key — create a git-ignored `keystore.properties`:
 
-## Releases (Parcel)
+```properties
+storeFile=your-release.keystore
+storePassword=…
+keyAlias=…
+keyPassword=…
+```
+
+then `./gradlew :app:assembleRelease -PnoBump`.
+
+## Releases
 
 Pushing to `main` triggers `.github/workflows/release-apk.yml`, which runs the unit tests, builds
 and signs the release APK with the `RELEASE_*` GitHub Actions secrets, and publishes a GitHub
-Release. Parcel on the phone installs it from that release. The workflow also needs the
-`WEAVE_PACKAGES_TOKEN` secret to download Weave from GitHub Packages. Local `assembleRelease`
-builds use a lower version code than CI, so release from a push, not the laptop.
+Release. The workflow also needs the `WEAVE_PACKAGES_TOKEN` secret to download Weave from GitHub
+Packages in CI. Local `assembleRelease` builds use a lower version code than CI, so releases come
+from a push, not the laptop.
 
 ## Data ownership
 
@@ -95,4 +124,5 @@ future games and non-game features.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Bundled fonts (Inter and Geist Mono) are under the SIL Open Font
+License; see `themes/braine/src/main/assets/licenses/`.
