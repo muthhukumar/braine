@@ -4,6 +4,16 @@ An offline Android brain-training app. Sixteen short games, a daily workout and 
 computed on the device. Built with [Weave](https://github.com/muthhukumar/weave-android), the shared
 Jetpack Compose design system.
 
+<table>
+<tr>
+<td align="center" valign="top" width="260"><picture><source media="(prefers-color-scheme: dark)" srcset="design/screenshots/home.webp"><source media="(prefers-color-scheme: light)" srcset="design/screenshots/home-light.webp"><img src="design/screenshots/home.webp" width="240" alt="Braine Train tab showing a 1/3 daily goal ring, streak and points tiles, a Start today's workout button, and today's three-game workout"></picture><br><sub>Train: daily goal ring, streak, today's points, and your three-game workout</sub></td>
+<td align="center" valign="top" width="260"><picture><source media="(prefers-color-scheme: dark)" srcset="design/screenshots/zip.webp"><source media="(prefers-color-scheme: light)" srcset="design/screenshots/zip-light.webp"><img src="design/screenshots/zip.webp" width="240" alt="Braine Zip logic puzzle at Level 5 Normal on a 6x6 grid with numbered checkpoints 1 to 8, amber walls, and a line dragged through the cells"></picture><br><sub>Zip: drag one line from 1 through every cell and avoid amber walls</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/progress.webp" width="240" alt="Braine Progress tab showing streak, total points, and session tiles, a 14-day bar chart, and a 10-week activity heatmap"><br><sub>Progress: streak and session totals, 14-day bar chart, and 10-week activity grid</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>Screenshots are from the Android emulator and show made-up data. Train and Zip switch between light and dark themes to match GitHub.</sub></p>
+
 > [!IMPORTANT]
 > **This is a self-hosted template, not a hosted service.**
 >
@@ -45,6 +55,35 @@ lives per session. Difficulty (Easy / Normal / Hard) scales timing and the score
 
 Also included: daily streak, daily goal, a daily three-game workout, progress charts, per-skill
 levels and an optional daily reminder.
+
+**Game list and skills**
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="design/screenshots/games.webp" width="240" alt="Braine Train tab scrolled to All games, listing 13 games including N-Back, Digit Span, Reverse Span, Sequence, Pattern Grid, Color Clash, Pairs, Blind Path, and Code Breaker with skill labels and best levels"><br><sub>All games: the other 13 games below today's 3 workout games, with each skill and your best level</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/skills.webp" width="240" alt="Braine Progress tab scrolled to Skills showing 15-step level bars for Working Memory, Short-term Memory, Visual Memory, Attention, Processing, and Logic, above N-Back and Digit Span cards with sparklines"><br><sub>Skills and game cards: level bars for all six skills and recent score sparklines for each game</sub></td>
+</tr>
+</table>
+
+**Memory and attention**
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="design/screenshots/n-back.webp" width="240" alt="Braine N-Back game at Level 6 Normal, showing a 2-back 3x3 grid with the top-right square lit purple and a MATCH button below"><br><sub>N-Back: watch squares light up and tap MATCH when one repeats from N steps back</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/color-clash.webp" width="240" alt="Braine Color Clash game at Level 6 Normal with two hearts left, showing the word PURPLE in green ink under Tap the INK colour and five colour buttons"><br><sub>Color Clash: tap the ink colour, not the word, before the timer runs out</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/code-breaker.webp" width="240" alt="Braine Code Breaker game at Level 6 Normal with guess 1 hidden as remember it, guesses 2 and 3 shown with peg clues, four empty slots, and six colour pegs"><br><sub>Code Breaker: guess the hidden colour code; older guesses hide from level 5</sub></td>
+</tr>
+</table>
+
+**Logic puzzles**
+
+<table>
+<tr>
+<td align="center" valign="top" width="260"><img src="design/screenshots/queens.webp" width="240" alt="Braine Queens puzzle at Level 4 Normal on a 7x7 grid with coloured regions, crowns, and cross notes"><br><sub>Queens: one crown per row, column, and colour region with none touching; tap once for an × note</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/tango.webp" width="240" alt="Braine Tango puzzle at Level 4 Normal on a 6x6 grid with sun and moon tiles and amber equals and cross clues"><br><sub>Tango: balance suns and moons in each row and column using = (same) and × (opposite) clues</sub></td>
+<td align="center" valign="top" width="260"><img src="design/screenshots/sudoku.webp" width="240" alt="Braine Mini Sudoku puzzle at Level 5 Normal on a 6x6 grid with 2x3 boxes, number buttons 1 to 6, and an Erase button"><br><sub>Mini Sudoku: fill every row, column, and box with each number once (4×4 first, then 6×6)</sub></td>
+</tr>
+</table>
 
 ## Architecture
 
