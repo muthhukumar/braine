@@ -10,6 +10,15 @@
         android:protectionLevel="signature|knownSigner"
         tools:targetApi="31" />
 
+    <!-- The same for Ascend, the levels over all of these apps: only its signing key opens its door. -->
+    <permission
+        android:name="com.braine.app.permission.ASCEND"
+        android:description="@string/ascend_permission_description"
+        android:knownCerts="@string/ascend_cert"
+        android:label="@string/ascend_permission_label"
+        android:protectionLevel="signature|knownSigner"
+        tools:targetApi="31" />
+
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -52,5 +61,12 @@
             android:authorities="com.braine.app.augur"
             android:exported="true"
             android:permission="com.braine.app.permission.AUGUR" />
+
+        <!-- What Ascend may ask: what was done here since it asked last. Nobody else gets in. -->
+        <provider
+            android:name=".ascend.AscendDoor"
+            android:authorities="com.braine.app.ascend"
+            android:exported="true"
+            android:permission="com.braine.app.permission.ASCEND" />
     </application>
 </manifest>
