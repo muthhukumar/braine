@@ -59,8 +59,6 @@ import kotlin.math.abs
 
 private val CLASH = Color(0xFFD13A4B)
 
-// ---------------------------------------------------------------------------------- Queens
-
 /** One felt for each region. Nine, because the biggest board has nine. */
 private val FELTS = listOf(
     Color(0xFFB4303F), Color(0xFF3B66AE), Color(0xFFD9A63A), Color(0xFF3F8F5B), Color(0xFFD8CBAA),
@@ -179,8 +177,6 @@ private fun QueensBoard(q: Queens, round: PuzzleRound) {
     }
 }
 
-// ----------------------------------------------------------------------------------- Tango
-
 @Composable
 fun TangoGame(session: GameSession) = PuzzleGame(
     session,
@@ -255,8 +251,6 @@ private fun TangoBoard(t: Tango, round: PuzzleRound) {
         }
     }
 }
-
-// ------------------------------------------------------------------------------ Mini Sudoku
 
 @Composable
 fun MiniSudokuGame(session: GameSession) = PuzzleGame(
@@ -346,8 +340,6 @@ private fun SudokuBoard(s: Sudoku, round: PuzzleRound) {
         }
     }
 }
-
-// ------------------------------------------------------------------------------------- Zip
 
 @Composable
 fun ZipGame(session: GameSession) = PuzzleGame(

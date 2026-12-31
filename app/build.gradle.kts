@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// --- Version Management (auto-bumped on APK builds, used by APK Release Manager) ---
+// Version Management (auto-bumped on APK builds, used by APK Release Manager)
 val versionPropertiesFile = rootProject.file("version.properties")
 
 fun loadVersionProperties(): Properties {

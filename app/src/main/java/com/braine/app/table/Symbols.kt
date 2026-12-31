@@ -187,8 +187,6 @@ val GameId.symbolName: String
         GameId.MINI_SUDOKU -> "grid"
     }
 
-// -------------------------------------------------------------------------- Pieces of the boards
-
 fun DrawScope.sun(side: Float = size.minDimension, at: Offset = Offset.Zero) = withTransform({
     translate(at.x, at.y)
     scale(side / 48f, side / 48f, Offset.Zero)

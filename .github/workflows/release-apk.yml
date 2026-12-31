@@ -111,6 +111,14 @@ jobs:
             echo "Wrote $APP_MODULE/google-services.json"
           fi
 
+      - name: Comment lint
+        run: |
+          curl -fsSL https://anoma.ly/release/blood/cli/stable.json -o "$RUNNER_TEMP/blood.json"
+          URL=$(python3 -c 'import json,sys; print("https://anoma.ly" + json.load(open(sys.argv[1]))["release"]["targets"]["linux-x64"]["url"])' "$RUNNER_TEMP/blood.json")
+          mkdir -p "$RUNNER_TEMP/blood"
+          curl -fsSL "$URL" | tar -xz -C "$RUNNER_TEMP/blood"
+          "$RUNNER_TEMP/blood/blood" run scripts/check-comments.blood
+
       - name: Unit tests
         working-directory: ${{ env.ANDROID_DIR }}
         run: |

@@ -153,8 +153,6 @@ fun DrawScope.cross(color: Color, stroke: Float) {
     drawLine(color, Offset(size.width, 0f), Offset(0f, size.height), stroke, StrokeCap.Round)
 }
 
-// --------------------------------------------------------------------------------- Chips
-
 /** What a mistake costs. The second character asks for a printed heart; without it Android draws a red emoji. */
 const val HEART = "♥\uFE0E"
 
@@ -196,8 +194,6 @@ fun DrawScope.chipStack(count: Int, step: Float, thick: Float, colorOf: (Int) ->
         drawOval(colorOf(count - 1), Offset(w * 0.06f, top - thick * 0.32f), Size(w * 0.88f, thick * 0.78f))
     }
 }
-
-// -------------------------------------------------------------------------------- Numbers
 
 /** Digits as pieces. [corner] is the bottom left key, where a game can put something of its own. */
 @Composable
@@ -242,8 +238,6 @@ private fun Digit(d: Char, enabled: Boolean, onDigit: (Char) -> Unit, modifier: 
         onClick = { onDigit(d) },
     ) { Words("$d", Type.print(25f), color = Colors.ink) }
 }
-
-// ------------------------------------------------------------------------------- Questions
 
 /** A card laid over the table that needs an answer first. Back and a tap beside it mean [onNo]. */
 @Composable

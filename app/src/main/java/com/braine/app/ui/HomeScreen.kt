@@ -159,8 +159,6 @@ private fun DrawScope.gameBox() {
     drawCircle(Colors.gold, w * 0.09f, Offset(w / 2, w * 0.6f))
 }
 
-// ------------------------------------------------------------------------------ The deal
-
 /** Today's cards side by side, the next one to play in the middle and on top. Played ones are face down. */
 @Composable
 private fun Deal(state: BrainState, dealt: List<GameId>, played: Set<GameId>, onOpen: (GameId) -> Unit) {
@@ -207,8 +205,6 @@ private fun Deal(state: BrainState, dealt: List<GameId>, played: Set<GameId>, on
         }
     }
 }
-
-// ------------------------------------------------------------------------------ The hand
 
 /** The rest of the deck, held as a fan. Drag through it; tap the raised card to take it. */
 @Composable

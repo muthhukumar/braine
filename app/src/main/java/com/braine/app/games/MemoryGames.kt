@@ -61,8 +61,6 @@ import com.braine.app.table.arrow
 import com.braine.app.table.suit
 import com.braine.app.table.vector
 
-// ------------------------------------------------------------------------------ Blind Path
-
 private enum class PathPhase { READY, MOVES, ANSWER, DONE }
 
 private const val WALK_STEP_MS = 230L
@@ -168,8 +166,6 @@ fun BlindPathGame(session: GameSession) {
         }
     }
 }
-
-// ----------------------------------------------------------------------------- Code Breaker
 
 private data class Guess(val pegs: List<Int>, val exact: Int, val near: Int)
 
@@ -354,8 +350,6 @@ private fun Clues(exact: Int, near: Int, length: Int) = Canvas(Modifier.size((le
         }
     }
 }
-
-// ------------------------------------------------------------------------------------ Tally
 
 /** What comes to the table. Each kind has its own shape, so it reads without relying on colour. */
 private enum class Kind(val label: String, val color: Color) {

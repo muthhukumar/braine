@@ -11,8 +11,6 @@ import kotlin.random.Random
  * The rules that decide what a round of the quick games asks, apart from how it looks.
  */
 
-// -------------------------------------------------------------------------------- N-Back
-
 /** Mistakes a block forgives. */
 const val N_BACK_SLIPS = 2
 
@@ -31,12 +29,8 @@ fun nBackBlock(n: Int, rnd: Random = Random): List<Int> {
     return out
 }
 
-// ------------------------------------------------------------------------------ Pattern Grid
-
 /** Wrong tiles a pattern of [tiles] forgives: none while it's small, then one for every five. */
 fun patternSlips(tiles: Int) = tiles / 5
-
-// ------------------------------------------------------------------------------- Word Recall
 
 /**
  * Deals words so that none comes back in the next round. A word seen a minute ago would otherwise
@@ -52,8 +46,6 @@ class WordDeck(private val words: List<String>, private val rnd: Random = Random
     }
 }
 
-// ------------------------------------------------------------------------------- Color Clash
-
 /** A word written in an ink, both as an index into the colours in play. [byWord] asks for the word. */
 data class Clash(val word: Int, val ink: Int, val byWord: Boolean)
 
@@ -66,8 +58,6 @@ fun nextClash(colours: Int, switches: Boolean, previous: Clash?, rnd: Random = R
         if (next != previous) return next
     }
 }
-
-// ------------------------------------------------------------------------------ Logic puzzles
 
 /** The player's work on a puzzle board, one number per cell, with every earlier state kept for undo. */
 class Moves(private val start: List<Int>) {
@@ -85,7 +75,6 @@ class Moves(private val start: List<Int>) {
         cells = next
     }
 
-    /** Sets one cell. */
     fun set(cell: Int, value: Int, join: Boolean = false) =
         play(cells.toMutableList().also { it[cell] = value }, join)
 

@@ -19,8 +19,6 @@ private fun neighbours(i: Int, n: Int): List<Int> {
     }
 }
 
-// ---------------------------------------------------------------------------------- Queens
-
 /**
  * LinkedIn-style Queens: one queen in every row, column and colour region, and no two queens
  * touching, not even diagonally. [region] maps each cell to its region; [solution] is the
@@ -154,8 +152,6 @@ class Queens(val n: Int, val region: IntArray, val solution: IntArray) {
     }
 }
 
-// ----------------------------------------------------------------------------------- Tango
-
 /** A "=" or "×" sign between two side-by-side cells. [b] is right of or below [a]. */
 data class Link(val a: Int, val b: Int, val same: Boolean)
 
@@ -263,8 +259,6 @@ class Tango(val n: Int, val givens: IntArray, val links: List<Link>, val solutio
     }
 }
 
-// ------------------------------------------------------------------------------ Mini Sudoku
-
 /**
  * An n×n Sudoku with [boxRows]×[boxCols] boxes (4×4 with 2×2, 6×6 with 2×3). [givens] uses 0
  * for empty. Always has exactly one solution.
@@ -335,8 +329,6 @@ class Sudoku(val n: Int, val boxRows: Int, val boxCols: Int, val givens: IntArra
     }
 }
 
-// ------------------------------------------------------------------------------------- Zip
-
 /**
  * LinkedIn-style Zip: draw one line through every cell, passing the numbered cells in order
  * and never crossing a wall. [numbers] maps a cell to its number (1…k); [walls] holds blocked
@@ -395,8 +387,6 @@ class Zip(val n: Int, val numbers: Map<Int, Int>, val walls: Set<Pair<Int, Int>>
         }
     }
 }
-
-// --------------------------------------------------------------------------- Working memory
 
 enum class Dir(val dr: Int, val dc: Int, val arrow: String) {
     UP(-1, 0, "↑"), DOWN(1, 0, "↓"), LEFT(0, -1, "←"), RIGHT(0, 1, "→"),
