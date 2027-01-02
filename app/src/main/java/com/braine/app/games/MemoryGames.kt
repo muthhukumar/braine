@@ -86,6 +86,7 @@ fun BlindPathGame(session: GameSession) {
     var hideStart by remember { mutableStateOf(false) }
     // After a miss the real walk is shown, one tile and arrow at a time.
     var walked by remember { mutableIntStateOf(-1) }
+    var answerStartedAt by remember { mutableStateOf(0L) }
     val right = tapped == puzzle.end
 
     LaunchedEffect(round) {
@@ -96,16 +97,26 @@ fun BlindPathGame(session: GameSession) {
         hideStart = level >= 6 // the start square disappears once the arrows begin
         phase = PathPhase.READY
         puzzle = BlindPath.generate(if (level <= 4) 4 else 5, 2 + level)
+        val on = session.t((850 - level * 25L).coerceAtLeast(450))
+        val gap = session.t(220)
+        session.event(
+            "path_start",
+            mapOf(
+                "gridSize" to puzzle.n, "start" to puzzle.start,
+                "moves" to puzzle.moves.map { it.name }, "steps" to puzzle.moves.size,
+                "onMs" to on, "gapMs" to gap, "hideStart" to hideStart,
+            ),
+        )
         session.delayPlay(session.t(1400))
         phase = PathPhase.MOVES
-        val on = session.t((850 - level * 25L).coerceAtLeast(450))
         for (i in puzzle.moves.indices) {
             step = i
             open = true
             session.delayPlay(on)
             open = false
-            session.delayPlay(session.t(220))
+            session.delayPlay(gap)
         }
+        answerStartedAt = session.activeNow()
         phase = PathPhase.ANSWER
     }
 
@@ -159,7 +170,16 @@ fun BlindPathGame(session: GameSession) {
                     if (phase != PathPhase.ANSWER) return@TileGrid
                     tapped = i
                     phase = PathPhase.DONE
-                    if (i == puzzle.end) session.success(points = 10)
+                    val correct = i == puzzle.end
+                    session.event(
+                        "path_answer",
+                        mapOf(
+                            "tapped" to i, "end" to puzzle.end, "correct" to correct,
+                            "gridSize" to puzzle.n, "steps" to puzzle.moves.size,
+                            "reactionMs" to session.activeNow() - answerStartedAt,
+                        ),
+                    )
+                    if (correct) session.success(points = 10)
                     else session.fail(puzzle.cells.size * WALK_STEP_MS + WALK_END_MS)
                 },
             )
@@ -192,7 +212,21 @@ fun CodeBreakerGame(session: GameSession) {
     val guesses = remember(round) { mutableStateListOf<Guess>() }
     val current = remember(round) { mutableStateListOf<Int?>(*arrayOfNulls(length)) }
     var outcome by remember(round) { mutableStateOf<Boolean?>(null) }
+    var guessStartedAt by remember { mutableStateOf(0L) }
     val list = rememberScrollState()
+
+    LaunchedEffect(round) {
+        session.event(
+            "code_start",
+            mapOf(
+                "length" to length, "colours" to colours, "repeats" to (level >= 6),
+                "maxGuesses" to maxGuesses,
+                "visibleHistory" to if (visible == Int.MAX_VALUE) -1 else visible,
+                "code" to code,
+            ),
+        )
+        guessStartedAt = session.activeNow()
+    }
 
     LaunchedEffect(outcome) {
         if (outcome != null && !session.isOver) {
@@ -205,6 +239,16 @@ fun CodeBreakerGame(session: GameSession) {
     fun check() {
         val pegs = current.map { it!! }
         val (exact, near) = codeFeedback(code, pegs)
+        val now = session.activeNow()
+        session.event(
+            "code_guess",
+            mapOf(
+                "number" to guesses.size + 1, "pegs" to pegs.map { Peg.entries[it].label },
+                "exact" to exact, "near" to near, "length" to length,
+                "reactionMs" to now - guessStartedAt,
+            ),
+        )
+        guessStartedAt = now
         guesses += Guess(pegs, exact, near)
         current.indices.forEach { current[it] = null }
         when {
@@ -374,6 +418,7 @@ fun TallyGame(session: GameSession) {
     var onTable by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf(TallyPhase.READY) }
     var input by remember { mutableStateOf("") }
+    var answerStartedAt by remember { mutableStateOf(0L) }
     val answer = stream.filter { it.kind == asked }.sumOf { it.delta }
     val right = input.toIntOrNull() == answer
     val card = remember { Animatable(0f) } // -1 left of the table, 0 on it, 1 gone to the right
@@ -387,9 +432,18 @@ fun TallyGame(session: GameSession) {
         showing = 0
         onTable = false
         phase = TallyPhase.READY
+        val on = session.t((900 - level * 20L).coerceAtLeast(550))
+        val wantAnswer = stream.filter { it.kind == asked }.sumOf { it.delta }
+        session.event(
+            "tally_start",
+            mapOf(
+                "kinds" to kinds, "length" to stream.size, "departures" to (level >= 4),
+                "asked" to Kind.entries[asked].label, "answer" to wantAnswer, "onMs" to on,
+                "stream" to stream.map { "${it.kind}:${it.delta}" },
+            ),
+        )
         session.delayPlay(900)
         phase = TallyPhase.SHOW
-        val on = session.t((900 - level * 20L).coerceAtLeast(550))
         for ((i, item) in stream.withIndex()) {
             // One that arrives slides in and stays; one that leaves is there first and slides out.
             val move = (on / 3).toInt()
@@ -402,6 +456,7 @@ fun TallyGame(session: GameSession) {
             onTable = false
             session.delayPlay(session.t(220))
         }
+        answerStartedAt = session.activeNow()
         phase = TallyPhase.ANSWER
     }
 
@@ -414,8 +469,18 @@ fun TallyGame(session: GameSession) {
 
     fun submit() {
         if (input.isEmpty() || phase != TallyPhase.ANSWER) return
+        val given = input
+        val correct = given.toIntOrNull() == answer
         phase = TallyPhase.DONE
-        if (input.toIntOrNull() == answer) session.success(points = 10) else session.fail(TALLY_REVIEW_MS)
+        session.event(
+            "tally_answer",
+            mapOf(
+                "given" to given, "answer" to answer, "correct" to correct,
+                "asked" to Kind.entries[asked].label,
+                "reactionMs" to session.activeNow() - answerStartedAt,
+            ),
+        )
+        if (correct) session.success(points = 10) else session.fail(TALLY_REVIEW_MS)
     }
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {

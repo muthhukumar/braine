@@ -15,6 +15,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.braine.app.logic.SpanCard
+import com.braine.app.logic.SpanPhase
+import com.braine.app.logic.spanCard
 import com.braine.app.table.BlankCard
 import com.braine.app.table.CardBack
 import com.braine.app.table.NumberPad
@@ -31,9 +34,12 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
     var round by remember { mutableIntStateOf(0) }
     var digits by remember { mutableStateOf(listOf<Int>()) }
     var showing by remember { mutableStateOf<Int?>(null) }
-    var phase by remember { mutableStateOf(Phase.READY) }
+    var phase by remember { mutableStateOf(SpanPhase.READY) }
     var input by remember { mutableStateOf("") }
     var shownIndex by remember { mutableIntStateOf(0) }
+    var inputStartedAt by remember { mutableStateOf(0L) }
+    var firstKeyAt by remember { mutableStateOf(-1L) }
+    var backspaces by remember { mutableIntStateOf(0) }
 
     val expected = (if (reverse) digits.reversed() else digits).joinToString("")
     val right = input == expected
@@ -41,23 +47,36 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
     LaunchedEffect(round) {
         digits = digitsToShow(if (reverse) 1 + session.level else 2 + session.level)
         input = ""
-        phase = Phase.READY
+        backspaces = 0
+        phase = SpanPhase.READY
         session.delayPlay(700)
-        phase = Phase.SHOW
+        phase = SpanPhase.SHOW
         // Speed up slightly at higher levels so it keeps getting harder beyond length alone.
         val onMs = session.t((950 - session.level * 15L).coerceAtLeast(650))
+        val gapMs = session.t(250)
+        session.event(
+            "span_start",
+            mapOf(
+                "length" to digits.size, "reverse" to reverse,
+                "shown" to digits.joinToString(""),
+                "expected" to (if (reverse) digits.reversed().joinToString("") else digits.joinToString("")),
+                "onMs" to onMs, "gapMs" to gapMs,
+            ),
+        )
         for ((i, d) in digits.withIndex()) {
             shownIndex = i
             showing = d
             session.delayPlay(onMs)
             showing = null
-            session.delayPlay(session.t(250))
+            session.delayPlay(gapMs)
         }
-        phase = Phase.INPUT
+        inputStartedAt = session.activeNow()
+        firstKeyAt = -1L
+        phase = SpanPhase.INPUT
     }
 
     LaunchedEffect(phase) {
-        if (phase == Phase.REVIEW && !session.isOver) {
+        if (phase == SpanPhase.REVIEW && !session.isOver) {
             session.delayPlay(if (right) 700 else REVIEW_MS)
             round++
         }
@@ -65,42 +84,61 @@ fun DigitSpanGame(session: GameSession, reverse: Boolean) {
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         when (phase) {
-            Phase.READY -> Say("Remember these", "${digits.size} digits")
-            Phase.SHOW -> Say("Remember these", "${shownIndex + 1} of ${digits.size}")
-            Phase.INPUT -> Say(if (reverse) "Now backwards" else "Now in order", if (reverse) "Start with the last one" else "Start with the first one", Tone.TURN)
-            Phase.REVIEW -> if (right) Say("You take it", "Up to level ${session.level}", Tone.GOOD)
+            SpanPhase.READY -> Say("Remember these", "${digits.size} digits")
+            SpanPhase.SHOW -> Say("Remember these", "${shownIndex + 1} of ${digits.size}")
+            SpanPhase.INPUT -> Say(if (reverse) "Now backwards" else "Now in order", if (reverse) "Start with the last one" else "Start with the first one", Tone.TURN)
+            SpanPhase.REVIEW -> if (right) Say("You take it", "Up to level ${session.level}", Tone.GOOD)
             else Say(
                 "It was " + if (expected.length <= 9) expected.toList().joinToString(" ") else expected.chunked(3).joinToString(" "), if (reverse) "Backwards, from the last one" else "", Tone.BAD,
             )
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (phase == Phase.READY || phase == Phase.SHOW) {
-                // Each digit is a card turned over, and turned back before the next.
-                val digit = showing
-                if (digit == null) CardBack(142.dp)
-                else BlankCard(142.dp, session.game.skill.suit.ink) {
-                    Words("$digit", Type.print(104f), color = session.game.skill.suit.ink)
+            when (spanCard(phase)) {
+                SpanCard.BACK -> CardBack(142.dp)
+                // One card face stays in place; digits change on it instead of flipping a card back between them.
+                SpanCard.FACE -> BlankCard(142.dp, session.game.skill.suit.ink) {
+                    val digit = showing
+                    if (digit != null) Words("$digit", Type.print(104f), color = session.game.skill.suit.ink)
                 }
-            } else Slots(expected.length, input, expected.takeIf { phase == Phase.REVIEW })
+                SpanCard.SLOTS -> Slots(expected.length, input, expected.takeIf { phase == SpanPhase.REVIEW })
+            }
         }
         NumberPad(
-            enabled = phase == Phase.INPUT,
+            enabled = phase == SpanPhase.INPUT,
             onDigit = {
-                if (phase == Phase.INPUT) {
+                if (phase == SpanPhase.INPUT) {
+                    val now = session.activeNow()
+                    if (firstKeyAt < 0) firstKeyAt = now
                     input += it
                     if (input.length == expected.length) {
-                        phase = Phase.REVIEW
-                        if (input == expected) session.success(points = 10) else session.fail(REVIEW_MS)
+                        val given = input
+                        val correct = given == expected
+                        phase = SpanPhase.REVIEW
+                        session.event(
+                            "span_answer",
+                            mapOf(
+                                "given" to given, "expected" to expected, "correct" to correct,
+                                "length" to expected.length, "reverse" to reverse,
+                                "reactionMs" to now - inputStartedAt,
+                                "firstKeyMs" to if (firstKeyAt >= 0) firstKeyAt - inputStartedAt else -1L,
+                                "backspaces" to backspaces,
+                            ),
+                        )
+                        if (correct) session.success(points = 10) else session.fail(REVIEW_MS)
                     }
                 }
             },
-            onBackspace = { input = input.dropLast(1) },
+            onBackspace = {
+                if (phase == SpanPhase.INPUT && input.isNotEmpty()) {
+                    input = input.dropLast(1)
+                    backspaces++
+                }
+            },
             modifier = Modifier.padding(bottom = 14.dp),
         )
     }
 }
 
-private enum class Phase { READY, SHOW, INPUT, REVIEW }
 
 private fun digitsToShow(length: Int): List<Int> = buildList {
     // Immediate repeats read as one digit and feel unfair.

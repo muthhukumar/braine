@@ -31,6 +31,8 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
+import android.widget.Toast
+import com.braine.app.data.GameLogs
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -124,6 +126,8 @@ private fun Screens(
         listOf<Route>(Route.Table).toMutableStateList()
     }
     val hand = rememberSaveable { mutableFloatStateOf(6f) }
+    val logs = remember { GameLogs.get(context) }
+    var savingLogs by remember { mutableStateOf(false) }
     val versionName = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
@@ -205,8 +209,22 @@ private fun Screens(
                         Reminder.sync(context)
                     }
                 },
-                onStartOver = repo::resetProgress,
+                onStartOver = {
+                    repo.resetProgress()
+                    logs.clear()
+                },
                 onBack = ::back,
+                logsBusy = savingLogs,
+                onSaveLogs = {
+                    if (!savingLogs) {
+                        savingLogs = true
+                        logs.export { uri ->
+                            savingLogs = false
+                            if (uri != null) context.startActivity(logs.shareIntent(uri))
+                            else Toast.makeText(context, "Could not save the game logs", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
             )
 
             is Route.Rules -> RulesScreen(

@@ -11,11 +11,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.braine.app.data.Difficulty
 import com.braine.app.data.GameId
+import com.braine.app.data.GameLogs
 import com.braine.app.games.BlindPathGame
 import com.braine.app.games.CodeBreakerGame
 import com.braine.app.games.DigitSpanGame
@@ -49,14 +51,25 @@ fun PlayScreen(
 ) {
     val haptic = LocalHapticFeedback.current
     val buzz by rememberUpdatedState(haptics)
+    val context = LocalContext.current
+    val logs = remember { GameLogs.get(context) }
     val session = remember(game, difficulty, startLevel) {
-        GameSession(game, difficulty, startLevel) { feedback ->
+        GameSession(game, difficulty, startLevel, onHaptic = { feedback ->
             if (buzz) when (feedback) {
                 Feedback.WRONG -> haptic.performHapticFeedback(HapticFeedbackType.Reject)
                 Feedback.LEVEL_UP -> haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                 Feedback.CORRECT -> Unit // the tap itself was felt
             }
-        }
+        }, sink = logs.store)
+    }
+    LaunchedEffect(session) {
+        session.event(
+            "session_start",
+            mapOf(
+                "startLevel" to startLevel, "best" to best, "maxLives" to session.maxLives,
+                "app" to logs.versionName,
+            ),
+        )
     }
     val finish by rememberUpdatedState(onFinished)
     val abandon by rememberUpdatedState(onAbandon)
@@ -68,9 +81,25 @@ fun PlayScreen(
         if (!session.isOver) return@LaunchedEffect
         session.delayPlay(session.reviewMs)
         snapshotFlow { session.looking }.first { !it }
+        val accuracy = session.correctCount.toFloat() / maxOf(1, session.attempts)
         // Leaving with nothing won is not a game played. Losing every chip is.
-        if (session.score == 0 && session.lives > 0) abandon()
-        else finish(session.score, session.highestLevel, session.correctCount.toFloat() / maxOf(1, session.attempts))
+        val abandoned = session.score == 0 && session.lives > 0
+        session.event(
+            "session_end",
+            mapOf(
+                "reason" to when {
+                    abandoned -> "abandon"
+                    session.quitRequested -> "quit"
+                    else -> "over"
+                },
+                "score" to session.score, "level" to session.highestLevel, "accuracy" to accuracy,
+                "attempts" to session.attempts, "correct" to session.correctCount,
+                "durationMs" to session.playDurationMs(), "pausedMs" to session.pausedMs(),
+                "lives" to session.lives,
+            ),
+        )
+        if (abandoned) abandon()
+        else finish(session.score, session.highestLevel, accuracy)
     }
 
     BackHandler { session.paused = true }

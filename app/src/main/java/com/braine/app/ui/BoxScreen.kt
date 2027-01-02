@@ -54,6 +54,7 @@ import com.braine.app.table.CloseButton
 import com.braine.app.table.Colors
 import com.braine.app.table.LocalTick
 import com.braine.app.table.Piece
+import com.braine.app.table.Quiet
 import com.braine.app.table.Type
 import com.braine.app.table.Words
 import kotlin.math.roundToInt
@@ -71,6 +72,8 @@ fun BoxScreen(
     onReminder: (Boolean) -> Unit,
     onStartOver: () -> Unit,
     onBack: () -> Unit,
+    logsBusy: Boolean = false,
+    onSaveLogs: () -> Unit = {},
 ) {
     var asking by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
@@ -119,15 +122,21 @@ fun BoxScreen(
                     Words("Start over", Type.print(20f), color = Colors.back)
                 }
             }
+            Quiet(
+                if (logsBusy) "Saving game logs…" else "Save game logs",
+                onSaveLogs,
+                color = if (logsBusy) Colors.pale else Colors.card,
+                enabled = !logsBusy,
+            )
             Words(
                 "Braine $versionName · everything stays on this phone", Type.text(12.5f),
-                Modifier.padding(vertical = 14.dp), color = Colors.pale,
+                Modifier.padding(bottom = 14.dp), color = Colors.pale,
             )
         }
         AskCard(
             visible = asking,
             title = "Start over?",
-            text = "Your scores, levels and days in a row are deleted for good.",
+            text = "Your scores, levels, days in a row and game logs are deleted for good.",
             no = "Keep my cards",
             yes = "Delete everything",
             onNo = { asking = false },

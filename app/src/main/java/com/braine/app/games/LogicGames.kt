@@ -46,6 +46,7 @@ import com.braine.app.logic.Queens
 import com.braine.app.logic.Sudoku
 import com.braine.app.logic.Tango
 import com.braine.app.logic.Zip
+import com.braine.app.logic.ZipDrag
 import com.braine.app.table.Colors
 import com.braine.app.table.LocalTick
 import com.braine.app.table.Piece
@@ -88,6 +89,7 @@ fun QueensGame(session: GameSession) = PuzzleGame(
     rule = "one in each row and column",
     start = { List(it.n * it.n) { EMPTY } },
     solved = { q, cells -> q.isSolved(queens(cells)) },
+    config = { q -> mapOf("n" to q.n) },
 ) { q, round -> QueensBoard(q, round) }
 
 private fun queens(cells: List<Int>) = cells.indices.filter { cells[it] == QUEEN }.toSet()
@@ -189,6 +191,7 @@ fun TangoGame(session: GameSession) = PuzzleGame(
     rule = "never three in a row",
     start = { it.givens.toList() },
     solved = { t, cells -> t.isSolved(cells.toIntArray()) },
+    config = { t -> mapOf("n" to t.n, "links" to t.links.size, "givens" to t.givens.count { it >= 0 }) },
 ) { t, round -> TangoBoard(t, round) }
 
 @Composable
@@ -264,6 +267,7 @@ fun MiniSudokuGame(session: GameSession) = PuzzleGame(
     rule = "in each row, column and box",
     start = { it.givens.toList() },
     solved = { s, cells -> s.isSolved(cells.toIntArray()) },
+    config = { s -> mapOf("n" to s.n, "boxRows" to s.boxRows, "boxCols" to s.boxCols, "givens" to s.givens.count { it > 0 }) },
 ) { s, round -> SudokuBoard(s, round) }
 
 @Composable
@@ -358,10 +362,11 @@ fun ZipGame(session: GameSession) = PuzzleGame(
     rule = "drag from 1, numbers in order",
     start = { emptyList() },
     solved = { z, path -> z.isSolved(path) },
-) { z, round -> ZipBoard(z, round) }
+    config = { z -> mapOf("n" to z.n, "numbers" to z.numbers.size, "walls" to z.walls.size) },
+) { z, round -> ZipBoard(session, z, round) }
 
 @Composable
-private fun ZipBoard(z: Zip, round: PuzzleRound) {
+private fun ZipBoard(session: GameSession, z: Zip, round: PuzzleRound) {
     val n = z.n
     val moves = round.moves
     val shown = if (round.reveal) z.solution else moves.cells
@@ -379,27 +384,12 @@ private fun ZipBoard(z: Zip, round: PuzzleRound) {
                 return if (o.x >= 0 && o.y >= 0 && c < n && r < n) r * n + c else null
             }
 
-            /** The line once its end has moved toward [cell], step by step, or been cut back to it. */
-            fun toward(line: List<Int>, cell: Int): List<Int> {
-                val at = line.indexOf(cell)
-                if (at >= 0) return line.subList(0, at + 1).toList()
-                val path = line.toMutableList()
-                if (path.isEmpty()) return if (z.canExtend(path, cell)) listOf(cell) else line
-                while (path.last() != cell) {
-                    val end = path.last()
-                    val dr = cell / n - end / n
-                    val dc = cell % n - end % n
-                    val next = if (abs(dr) >= abs(dc)) end + n * Integer.signum(dr) else end + Integer.signum(dc)
-                    if (!z.canExtend(path, next)) break
-                    path += next
-                }
-                return path
-            }
+            val drag = remember(z) { ZipDrag(z) }
 
             fun touch(at: Offset, join: Boolean): Boolean {
                 if (locked) return false
-                val next = toward(moves.cells, cellAt(at) ?: return false)
-                if (next == moves.cells) return false
+                drag.sync(moves.cells)
+                val next = drag.touch(cellAt(at) ?: return false) ?: return false
                 moves.play(next, join)
                 tick()
                 return true
@@ -411,11 +401,45 @@ private fun ZipBoard(z: Zip, round: PuzzleRound) {
                     .semantics { contentDescription = "Board, ${shown.size} of ${n * n} tiles covered" }
                     .pointerInput(z) {
                         var changed = false // a whole stroke is undone at once
-                        detectDragGestures(onDragStart = { changed = touch(it, join = false) }) { change, _ ->
+                        var cutBefore = 0
+                        var restoreBefore = 0
+                        var strokeStart = 0L
+                        detectDragGestures(
+                            onDragStart = {
+                                cutBefore = drag.cutbacks
+                                restoreBefore = drag.restores
+                                strokeStart = session.activeNow()
+                                changed = touch(it, join = false)
+                            },
+                            onDragEnd = {
+                                drag.end()
+                                if (changed) {
+                                    session.event(
+                                        "zip_drag",
+                                        mapOf(
+                                            "length" to moves.cells.size,
+                                            "cutbacks" to drag.cutbacks - cutBefore,
+                                            "restores" to drag.restores - restoreBefore,
+                                            "durationMs" to session.activeNow() - strokeStart,
+                                        ),
+                                    )
+                                }
+                                changed = false
+                            },
+                            onDragCancel = {
+                                drag.end()
+                                changed = false
+                            },
+                        ) { change, _ ->
                             if (touch(change.position, join = changed)) changed = true
                         }
                     }
-                    .pointerInput(z) { detectTapGestures { touch(it, join = false) } },
+                    .pointerInput(z) {
+                        detectTapGestures {
+                            touch(it, join = false)
+                            drag.end()
+                        }
+                    },
             ) {
                 val gap = 2.dp.toPx()
                 val on = shown.toSet()

@@ -45,6 +45,7 @@ fun WordRecallGame(session: GameSession) {
     var index by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf(WrPhase.READY) }
     var passed by remember { mutableStateOf(false) }
+    var pickStartedAt by remember { mutableStateOf(0L) }
 
     LaunchedEffect(round) {
         val level = session.level
@@ -53,17 +54,26 @@ fun WordRecallGame(session: GameSession) {
         words = dealt.take(count)
         options = dealt.shuffled()
         selected = emptySet()
+        val on = session.t((1300 - level * 25L).coerceAtLeast(800))
+        val gap = session.t(200)
+        session.event(
+            "word_start",
+            mapOf(
+                "count" to count, "words" to words, "options" to options.size,
+                "onMs" to on, "gapMs" to gap,
+            ),
+        )
         phase = WrPhase.READY
         session.delayPlay(700)
         phase = WrPhase.SHOW
-        val on = session.t((1300 - level * 25L).coerceAtLeast(800))
         for ((i, w) in words.withIndex()) {
             index = i
             current = w
             session.delayPlay(on)
             current = null
-            session.delayPlay(session.t(200))
+            session.delayPlay(gap)
         }
+        pickStartedAt = session.activeNow()
         phase = WrPhase.PICK
     }
 
@@ -72,6 +82,13 @@ fun WordRecallGame(session: GameSession) {
         val wrong = selected.count { it !in words }
         passed = missed + wrong <= session.level / 6
         phase = WrPhase.REVIEW
+        session.event(
+            "word_finish",
+            mapOf(
+                "words" to words, "selected" to selected.toList(), "missed" to missed, "wrong" to wrong,
+                "passed" to passed, "pickMs" to session.activeNow() - pickStartedAt,
+            ),
+        )
         if (passed) session.success(points = 10 + words.size) else session.fail(REVIEW_MS)
     }
 

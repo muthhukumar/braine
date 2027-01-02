@@ -99,6 +99,7 @@ and an optional daily reminder.
   `ui/` the screens around the games, `data/` the saved state.
 - No backend, no Firebase, no HTTP client.
 - All progress stays in app-private storage and is removed when you uninstall.
+- A small local game log (JSONL, app-private no-backup storage) records session, round and timing details for tuning the games; Settings has **Save game logs** when you want to look at it.
 - Design notes: [`design/README.md`](design/README.md).
 
 ## Requirements
@@ -141,9 +142,9 @@ push, not the laptop.
 ## Data ownership
 
 - **You own your data.** It lives only on your device.
-- Uninstalling the app deletes it. There is no cloud backup and no export, so treat a reinstall as a
-  reset.
-- Nothing is sent anywhere. The app makes no network calls.
+- Uninstalling the app deletes it. There is no cloud backup and no export of scores or progress, so
+  treat a reinstall as a reset.
+- Nothing is sent anywhere. The app makes no network calls. Game logs stay in app-private no-backup storage; they leave the phone only if you choose **Save game logs** in Settings, and **Start over** deletes them.
 
 ## Research
 

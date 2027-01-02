@@ -3,6 +3,7 @@ package com.braine.app.table
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.braine.app.logic.pieceHeld
 
 /** The small buzz of touching a piece. Silent when the house rules say so. */
 val LocalTick = staticCompositionLocalOf<() -> Unit> { {} }
@@ -73,12 +75,28 @@ fun Piece(
 ) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
-    val sink by animateFloatAsState(if (down || pressed) 0.75f else 0f, tween(80), label = "sink")
+    val held = pieceHeld(down, pressed, enabled)
+    // Press snaps down quickly; lifting lets the piece settle back calmly. The same channel is
+    // kept when a tap turns into a held state, so it never dips or restarts mid-tap.
+    val sink by animateFloatAsState(
+        targetValue = if (held) 1f else 0f,
+        animationSpec = if (held) tween(60, easing = FastOutSlowInEasing) else tween(150, easing = FastOutSlowInEasing),
+        label = "sink",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (enabled && pressed) 0.985f else 1f,
+        animationSpec = if (enabled && pressed) tween(60, easing = FastOutSlowInEasing) else tween(150, easing = FastOutSlowInEasing),
+        label = "pressScale",
+    )
     val faceNow by animateColorAsState(face, tween(110), label = "face")
     val edgeNow by animateColorAsState(edge, tween(110), label = "edge")
     val tick = LocalTick.current
     Box(
         modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .then(
                 if (onClick == null) Modifier
                 else Modifier.clickable(touch, null, enabled, role = Role.Button) {
@@ -91,13 +109,14 @@ fun Piece(
                 val t = thick.toPx()
                 val r = CornerRadius(corner.toPx())
                 val body = Size(size.width, size.height - t)
+                val drop = sink * 0.75f * t
                 drawRoundRect(Color(0x59000000), Offset(0f, t + 3.dp.toPx()), body, r)
                 drawRoundRect(edgeNow, Offset(0f, t), body, r)
-                drawRoundRect(faceNow, Offset(0f, sink * t), body, r)
+                drawRoundRect(faceNow, Offset(0f, drop), body, r)
                 if (ring.isSpecified) {
                     val w = 4.dp.toPx()
                     drawRoundRect(
-                        ring, Offset(w / 2, sink * t + w / 2), Size(body.width - w, body.height - w),
+                        ring, Offset(w / 2, drop + w / 2), Size(body.width - w, body.height - w),
                         CornerRadius(r.x - w / 2), Stroke(w),
                     )
                 }
@@ -105,7 +124,7 @@ fun Piece(
             .padding(bottom = thick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.graphicsLayer { translationY = sink * thick.toPx() }, Alignment.Center, content = content)
+        Box(Modifier.graphicsLayer { translationY = sink * 0.75f * thick.toPx() }, Alignment.Center, content = content)
     }
 }
 
@@ -128,10 +147,16 @@ fun Key(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enable
 
 /** The other thing to do: only words, but a full-size target. */
 @Composable
-fun Quiet(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Colors.card) {
+fun Quiet(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    color: Color = Colors.card,
+    enabled: Boolean = true,
+) {
     val tick = LocalTick.current
     Box(
-        modifier.height(48.dp).clickable(null, null, role = Role.Button) {
+        modifier.height(48.dp).clickable(null, null, enabled, role = Role.Button) {
             tick()
             onClick()
         }.padding(horizontal = 12.dp),

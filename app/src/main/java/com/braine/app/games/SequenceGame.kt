@@ -27,6 +27,7 @@ fun SequenceGame(session: GameSession) {
     var progress by remember { mutableIntStateOf(0) }
     var wrongTile by remember { mutableStateOf<Int?>(null) }
     var phase by remember { mutableStateOf(SeqPhase.WATCH) }
+    var tapStartedAt by remember { mutableStateOf(0L) }
 
     LaunchedEffect(round) {
         val level = session.level
@@ -44,14 +45,23 @@ fun SequenceGame(session: GameSession) {
         wrongTile = null
         lit = null
         phase = SeqPhase.WATCH
-        session.delayPlay(800)
         val on = session.t((650 - level * 12L).coerceAtLeast(380))
+        val gap = session.t(220)
+        session.event(
+            "sequence_start",
+            mapOf(
+                "gridSize" to gridSize, "length" to sequence.size, "sequence" to sequence,
+                "onMs" to on, "gapMs" to gap,
+            ),
+        )
+        session.delayPlay(800)
         for (tile in sequence) {
             lit = tile
             session.delayPlay(on)
             lit = null
-            session.delayPlay(session.t(220))
+            session.delayPlay(gap)
         }
+        tapStartedAt = session.activeNow()
         phase = SeqPhase.REPEAT
     }
 
@@ -91,7 +101,19 @@ fun SequenceGame(session: GameSession) {
                 },
                 onTap = { i ->
                     if (phase != SeqPhase.REPEAT) return@TileGrid
-                    if (i == sequence[progress]) {
+                    val now = session.activeNow()
+                    val expectedTile = sequence[progress]
+                    val correct = i == expectedTile
+                    session.event(
+                        "sequence_tap",
+                        mapOf(
+                            "tile" to i, "expected" to expectedTile, "correct" to correct,
+                            "progress" to progress, "length" to sequence.size,
+                            "reactionMs" to now - tapStartedAt,
+                        ),
+                    )
+                    tapStartedAt = now
+                    if (correct) {
                         progress++
                         lit = i
                         if (progress == sequence.size) {

@@ -26,6 +26,7 @@ fun PatternGame(session: GameSession) {
     var picked by remember { mutableStateOf(setOf<Int>()) }
     var wrong by remember { mutableStateOf(setOf<Int>()) }
     var phase by remember { mutableStateOf(PatPhase.READY) }
+    var tapStartedAt by remember { mutableStateOf(0L) }
     val slips = patternSlips(pattern.size)
     val failed = wrong.size > slips
 
@@ -41,11 +42,21 @@ fun PatternGame(session: GameSession) {
         val count = (level + 2).coerceAtMost(gridSize * gridSize * 45 / 100)
         picked = emptySet()
         wrong = emptySet()
-        pattern = (0 until gridSize * gridSize).shuffled().take(count).toSet()
+        val nextPattern = (0 until gridSize * gridSize).shuffled().take(count).toSet()
+        pattern = nextPattern
+        val showMs = session.t(900L + count * 110L)
+        session.event(
+            "pattern_start",
+            mapOf(
+                "gridSize" to gridSize, "count" to count, "showMs" to showMs,
+                "slips" to patternSlips(nextPattern.size), "pattern" to nextPattern.sorted(),
+            ),
+        )
         phase = PatPhase.READY
         session.delayPlay(600)
         phase = PatPhase.SHOW
-        session.delayPlay(session.t(900L + count * 110L))
+        session.delayPlay(showMs)
+        tapStartedAt = session.activeNow()
         phase = PatPhase.RECALL
     }
 
@@ -89,7 +100,17 @@ fun PatternGame(session: GameSession) {
                 },
                 onTap = { i ->
                     if (phase != PatPhase.RECALL || i in picked || i in wrong) return@TileGrid
-                    if (i in pattern) {
+                    val now = session.activeNow()
+                    val hit = i in pattern
+                    session.event(
+                        "pattern_tap",
+                        mapOf(
+                            "tile" to i, "hit" to hit, "picked" to picked.size, "wrong" to wrong.size,
+                            "slips" to slips, "reactionMs" to now - tapStartedAt,
+                        ),
+                    )
+                    tapStartedAt = now
+                    if (hit) {
                         picked = picked + i
                         if (picked.size == pattern.size) {
                             phase = PatPhase.DONE

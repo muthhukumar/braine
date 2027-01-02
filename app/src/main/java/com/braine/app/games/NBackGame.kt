@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.braine.app.logic.N_BACK_SLIPS
 import com.braine.app.logic.nBackBlock
+import com.braine.app.logic.nBackPace
 import com.braine.app.table.BlankCard
 import com.braine.app.table.Colors
 import com.braine.app.table.Key
@@ -28,6 +29,7 @@ import com.braine.app.table.Type
 import com.braine.app.table.Words
 
 private const val REVIEW_MS = 2400L
+private const val ACK_MS = 180L
 
 /**
  * Position N-back in short blocks. Every answer is marked on the tile at once, and a block that is
@@ -46,6 +48,9 @@ fun NBackGame(session: GameSession) {
     var hits by remember { mutableIntStateOf(0) }
     var misses by remember { mutableIntStateOf(0) }
     var falseTaps by remember { mutableIntStateOf(0) }
+    var trialStartedAt by remember { mutableStateOf(0L) }
+    var tappedAt by remember { mutableStateOf(-1L) }
+    var tappedRight by remember { mutableStateOf<Boolean?>(null) }
     val slipsLeft = N_BACK_SLIPS - misses - falseTaps
     val passed = slipsLeft >= 0
 
@@ -54,9 +59,16 @@ fun NBackGame(session: GameSession) {
     LaunchedEffect(round) {
         val level = session.level
         n = 1 + (level - 1) / 3
-        val interval = session.t(longArrayOf(2400, 2100, 1800)[(level - 1) % 3])
-        val on = minOf(600, interval / 2)
-        positions = nBackBlock(n)
+        val pace = nBackPace(level, session.difficulty.timeFactor)
+        val interval = pace.intervalMs
+        val on = pace.litMs
+        val block = nBackBlock(n)
+        positions = block
+        val matches = (n until block.size).count { block[it] == block[it - n] }
+        session.event(
+            "nback_block_start",
+            mapOf("n" to n, "intervalMs" to interval, "litMs" to on, "trials" to block.size, "matches" to matches),
+        )
         hits = 0
         misses = 0
         falseTaps = 0
@@ -67,25 +79,68 @@ fun NBackGame(session: GameSession) {
         for (i in positions.indices) {
             trial = i
             answered = false
+            tappedRight = null
+            tappedAt = -1L
             mark = null
+            trialStartedAt = session.activeNow()
             lit = true
             session.delayPlay(on)
             lit = false
             session.delayPlay(interval - on)
-            if (isMatch(i) && !answered) {
+            val missedNow = isMatch(i) && !answered
+            if (missedNow) {
                 answered = true
                 misses++
                 mark = TileState.MISSED
                 session.answer(right = false)
-                session.delayPlay(450)
             }
+            session.event(
+                "nback_trial",
+                mapOf(
+                    "trial" to i, "tile" to positions[i], "isMatch" to isMatch(i),
+                    "outcome" to when {
+                        tappedRight == true -> "hit"
+                        tappedRight == false -> "false_tap"
+                        missedNow -> "miss"
+                        else -> "none"
+                    },
+                    "reactionMs" to if (tappedRight != null) tappedAt - trialStartedAt else -1L,
+                    "intervalMs" to interval, "litMs" to on,
+                ),
+            )
+            if (missedNow) session.delayPlay(450)
             if (N_BACK_SLIPS - misses - falseTaps < 0) break
         }
+        session.event(
+            "nback_block_end",
+            mapOf(
+                "hits" to hits, "misses" to misses, "falseTaps" to falseTaps,
+                "passed" to (N_BACK_SLIPS - misses - falseTaps >= 0),
+            ),
+        )
         phase = NbPhase.SUMMARY
         if (N_BACK_SLIPS - misses - falseTaps >= 0) session.success(points = 10 + hits * 2) else session.fail(REVIEW_MS)
         if (!session.isOver) {
             session.delayPlay(if (N_BACK_SLIPS - misses - falseTaps >= 0) 1600 else REVIEW_MS)
             round++
+        }
+    }
+
+    // A right or wrong tap is acknowledged briefly, then the tile settles back while the fixed
+    // trial clock keeps running. It must not look locked for the rest of the gap.
+    LaunchedEffect(mark, trial) {
+        val shown = mark ?: return@LaunchedEffect
+        when (shown) {
+            TileState.LIT -> {
+                session.delayPlay(ACK_MS)
+                if (mark == shown) mark = null
+            }
+            TileState.WRONG -> {
+                // A wrong tap stays red long enough to read before settling.
+                session.delayPlay(420L)
+                if (mark == shown) mark = null
+            }
+            else -> Unit
         }
     }
 
@@ -134,6 +189,8 @@ fun NBackGame(session: GameSession) {
                 val right = isMatch(trial)
                 if (right) hits++ else falseTaps++
                 mark = if (right) TileState.LIT else TileState.WRONG
+                tappedRight = right
+                tappedAt = session.activeNow()
                 session.answer(right)
             },
             modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp).padding(horizontal = 8.dp),

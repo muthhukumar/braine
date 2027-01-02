@@ -14,6 +14,21 @@ import kotlin.random.Random
 /** Mistakes a block forgives. */
 const val N_BACK_SLIPS = 2
 
+/** How fast one N-back trial runs: the fixed gap between tile onsets and how long the tile is lit. */
+data class NBackPace(val intervalMs: Long, val litMs: Long)
+
+/**
+ * One pace for each level inside its N: steadily faster to look at and respond to. The interval
+ * never depends on when the player taps, so the rhythm stays steady. [timeFactor] is the
+ * difficulty's clock scale (Easy > 1, Hard < 1).
+ */
+fun nBackPace(level: Int, timeFactor: Float): NBackPace {
+    val base = longArrayOf(1900L, 1650L, 1450L)[(level - 1).coerceAtLeast(0) % 3]
+    val interval = (base * timeFactor).toLong()
+    val lit = minOf((550L * timeFactor).toLong(), interval / 2).coerceAtLeast(1L)
+    return NBackPace(interval, lit)
+}
+
 /**
  * One N-back block: positions on a 3×3 grid. The number of matches is fixed, and always more than
  * [N_BACK_SLIPS], so a block can't be passed by never answering.
@@ -68,9 +83,18 @@ class Moves(private val start: List<Int>) {
     val canUndo get() = past.isNotEmpty()
     val canClear get() = cells != start
 
+    /** Activity counters for tuning; they never change what the board accepts. */
+    var edits = 0
+        private set
+    var undos = 0
+        private set
+    var clears = 0
+        private set
+
     /** Changes the board. [join] adds to the move before, so a whole drag is undone at once. */
     fun play(next: List<Int>, join: Boolean = false) {
         if (next == cells) return
+        edits++
         if (!join) past += cells
         cells = next
     }
@@ -79,9 +103,30 @@ class Moves(private val start: List<Int>) {
         play(cells.toMutableList().also { it[cell] = value }, join)
 
     /** Empties the board. It is a move like any other, so it can be undone. */
-    fun clear() = play(start)
+    fun clear() {
+        if (cells == start) return
+        clears++
+        play(start)
+    }
 
     fun undo() {
-        if (past.isNotEmpty()) cells = past.removeAt(past.lastIndex)
+        if (past.isNotEmpty()) {
+            cells = past.removeAt(past.lastIndex)
+            undos++
+        }
     }
+}
+
+/** Whether a piece should be shown held down: a sticky state stays down even when disabled; a finger only presses an enabled piece. */
+fun pieceHeld(down: Boolean, pressed: Boolean, enabled: Boolean) = down || (enabled && pressed)
+
+/** What sits in the middle of a digit span round. Digits change on one face card, never on a card back between them. */
+enum class SpanPhase { READY, SHOW, INPUT, REVIEW }
+
+enum class SpanCard { BACK, FACE, SLOTS }
+
+fun spanCard(phase: SpanPhase): SpanCard = when (phase) {
+    SpanPhase.READY -> SpanCard.BACK
+    SpanPhase.SHOW -> SpanCard.FACE
+    SpanPhase.INPUT, SpanPhase.REVIEW -> SpanCard.SLOTS
 }

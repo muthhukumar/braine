@@ -50,6 +50,7 @@ fun PairsGame(session: GameSession) {
     var misses by remember { mutableIntStateOf(0) }
     var budget by remember { mutableIntStateOf(3) }
     var done by remember { mutableStateOf<Boolean?>(null) }
+    var firstTapAt by remember { mutableStateOf(0L) }
 
     LaunchedEffect(round) {
         val level = session.level
@@ -61,7 +62,15 @@ fun PairsGame(session: GameSession) {
         budget = maxOf(2, pairs - level / 3)
         done = null
         preview = true
-        session.delayPlay(session.t(900L + pairs * 300L))
+        val previewMs = session.t(900L + pairs * 300L)
+        session.event(
+            "pairs_start",
+            mapOf(
+                "pairs" to pairs, "previewMs" to previewMs, "missBudget" to budget,
+                "cards" to cards.map { it.name },
+            ),
+        )
+        session.delayPlay(previewMs)
         preview = false
     }
 
@@ -82,10 +91,20 @@ fun PairsGame(session: GameSession) {
 
     fun turn(i: Int) {
         if (preview || done != null || i in matched || i in open) return
+        val now = session.activeNow()
+        if (open.isEmpty() || open.size == 2) firstTapAt = now
         open = if (open.size == 2) listOf(i) else open + i
         if (open.size < 2) return
         val (a, b) = open
-        if (cards[a] == cards[b]) {
+        val match = cards[a] == cards[b]
+        session.event(
+            "pairs_turn",
+            mapOf(
+                "first" to cards[a].name, "second" to cards[b].name, "match" to match,
+                "reactionMs" to now - firstTapAt, "misses" to misses, "matched" to matched.size / 2,
+            ),
+        )
+        if (match) {
             matched = matched + a + b
             open = emptyList()
             if (matched.size == cards.size) {

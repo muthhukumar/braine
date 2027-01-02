@@ -52,6 +52,7 @@ fun <P : Any> PuzzleGame(
     rule: String,
     start: (P) -> List<Int>,
     solved: (P, List<Int>) -> Boolean,
+    config: (P) -> Map<String, Any?> = { emptyMap() },
     board: @Composable (puzzle: P, round: PuzzleRound) -> Unit,
 ) {
     var round by remember { mutableIntStateOf(0) }
@@ -61,10 +62,22 @@ fun <P : Any> PuzzleGame(
     var revealed by remember(round) { mutableStateOf(false) }
     var sure by remember(round) { mutableStateOf(false) }
     var seconds by remember(round) { mutableIntStateOf(0) }
+    var roundStartedAt by remember { mutableStateOf(0L) }
+    var roundTargetSeconds by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(round) {
         val level = session.level
-        puzzle = withContext(Dispatchers.Default) { build(level) }
+        val built = withContext(Dispatchers.Default) { build(level) }
+        val target = targetSeconds(built)
+        roundTargetSeconds = target
+        val fields = LinkedHashMap<String, Any?>()
+        fields["level"] = level
+        fields["targetSeconds"] = target
+        fields["targetMs"] = session.t(target * 1000L)
+        fields.putAll(config(built))
+        roundStartedAt = session.activeNow()
+        session.event("puzzle_start", fields)
+        puzzle = built
     }
 
     LaunchedEffect(moves, revealed) {
@@ -73,7 +86,19 @@ fun <P : Any> PuzzleGame(
         snapshotFlow { moves.cells }.first { solved(p, it) }
         done = true
         val target = session.t(targetSeconds(p) * 1000L) / 1000f
-        session.success(points = (30 - 20 * seconds / target).toInt().coerceIn(10, 30))
+        val before = session.score
+        val pts = (30 - 20 * seconds / target).toInt().coerceIn(10, 30)
+        session.success(points = pts)
+        session.event(
+            "puzzle_end",
+            mapOf(
+                "outcome" to "solved", "elapsedMs" to session.activeNow() - roundStartedAt,
+                "seconds" to seconds, "targetSeconds" to roundTargetSeconds,
+                "edits" to (moves?.edits ?: 0), "undos" to (moves?.undos ?: 0),
+                "clears" to (moves?.clears ?: 0), "gained" to (session.score - before),
+                "points" to pts,
+            ),
+        )
     }
 
     LaunchedEffect(moves, done, revealed) {
@@ -124,6 +149,16 @@ fun <P : Any> PuzzleGame(
                             revealed = true
                             session.looking = true
                             session.fail(reviewMs = 0)
+                            session.event(
+                                "puzzle_end",
+                                mapOf(
+                                    "outcome" to "revealed",
+                                    "elapsedMs" to session.activeNow() - roundStartedAt,
+                                    "seconds" to seconds, "targetSeconds" to roundTargetSeconds,
+                                    "edits" to (moves?.edits ?: 0), "undos" to (moves?.undos ?: 0),
+                                    "clears" to (moves?.clears ?: 0), "gained" to 0,
+                                ),
+                            )
                         } else sure = true
                     }, Modifier.weight(1.2f), enabled = p != null, size = 18f)
                 }

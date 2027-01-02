@@ -34,6 +34,7 @@ finish, your card gets a higher number.
 - **The player sets the pace** where there is no clock: boards stay until the player moves on.
 - **Leaving the app pauses the game.** It never costs a chip.
 - **Doing nothing never wins,** and a question never repeats twice in a row.
+- **Color Clash keeps the rule on the word card:** a badge stuck to the top of the word card says `Tap the INK` or `Tap the WORD` (gold when it switches, with a short pop and halo), the timer is the thin strip on the card, and the keys sit below with a little extra air.
 
 ## Motion
 

@@ -47,6 +47,9 @@ fun MentalMathGame(session: GameSession) {
     var wiped by remember { mutableStateOf(false) }
     var timeLeft by remember { mutableFloatStateOf(1f) }
     var result by remember { mutableStateOf<Boolean?>(null) }
+    var roundStartedAt by remember { mutableStateOf(0L) }
+    var answered by remember { mutableStateOf(false) }
+    var wipes by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(round) {
         if (round == 0) session.delayPlay(1100) // time to find the keys before the clock starts
@@ -58,23 +61,40 @@ fun MentalMathGame(session: GameSession) {
         hidden = false
         wiped = false
         result = null
-        ready = true
+        answered = false
+        wipes = 0
         val limit = session.t((12000 - level * 450L).coerceAtLeast(5500))
         val hideAfter = if (level >= 6) session.t((3200 - (level - 6) * 150L).coerceAtLeast(1500)) else Long.MAX_VALUE
-        var elapsed = 0L
-        var last = System.currentTimeMillis()
+        roundStartedAt = session.activeNow()
+        session.event(
+            "math_start",
+            mapOf(
+                "problem" to next.text, "answer" to next.answer, "limitMs" to limit,
+                "hideAfterMs" to if (hideAfter == Long.MAX_VALUE) -1L else hideAfter,
+            ),
+        )
+        ready = true
         while (result == null) {
-            val now = System.currentTimeMillis()
-            if (!session.paused) elapsed += now - last
-            last = now
+            val elapsed = session.activeNow() - roundStartedAt
             timeLeft = 1f - elapsed.toFloat() / limit
             if (elapsed >= hideAfter) hidden = true
             if (elapsed >= limit) {
                 result = false
+                if (!answered) {
+                    answered = true
+                    session.event(
+                        "math_answer",
+                        mapOf(
+                            "typed" to input, "correct" to false, "timeout" to true, "skipped" to false,
+                            "hidden" to hidden, "wipes" to wipes,
+                            "reactionMs" to elapsed,
+                        ),
+                    )
+                }
                 session.fail(REVIEW_MS)
                 break
             }
-            delay(50)
+            delay(if (session.paused) 100 else 50)
         }
     }
 
@@ -93,9 +113,25 @@ fun MentalMathGame(session: GameSession) {
         when {
             input == answer -> {
                 result = true
+                if (!answered) {
+                    answered = true
+                    session.event(
+                        "math_answer",
+                        mapOf(
+                            "typed" to input, "correct" to true, "timeout" to false, "skipped" to false,
+                            "hidden" to hidden, "wipes" to wipes,
+                            "reactionMs" to session.activeNow() - roundStartedAt,
+                        ),
+                    )
+                }
                 session.success(points = 6, advanceAfter = 2)
             }
             input.length >= answer.length -> {
+                wipes++
+                session.event(
+                    "math_wrong_entry",
+                    mapOf("typed" to input, "hidden" to hidden, "reactionMs" to session.activeNow() - roundStartedAt),
+                )
                 input = ""
                 wiped = true
                 session.answer(right = false)
@@ -141,8 +177,21 @@ fun MentalMathGame(session: GameSession) {
             modifier = Modifier.padding(bottom = 14.dp),
             corner = { m ->
                 Piece(m, Colors.slot, Colors.clothDeep, enabled = ready && result == null, onClick = {
-                    result = false
-                    session.fail(REVIEW_MS)
+                    if (result == null) {
+                        result = false
+                        if (!answered) {
+                            answered = true
+                            session.event(
+                                "math_answer",
+                                mapOf(
+                                    "typed" to input, "correct" to false, "timeout" to false, "skipped" to true,
+                                    "hidden" to hidden, "wipes" to wipes,
+                                    "reactionMs" to session.activeNow() - roundStartedAt,
+                                ),
+                            )
+                        }
+                        session.fail(REVIEW_MS)
+                    }
                 }) { Words("Skip −$HEART", Type.text(15f)) }
             },
         )
