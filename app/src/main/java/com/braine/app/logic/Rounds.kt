@@ -35,7 +35,12 @@ fun nBackPace(level: Int, timeFactor: Float): NBackPace {
  */
 fun nBackBlock(n: Int, rnd: Random = Random): List<Int> {
     val total = 10 + 2 * n
-    val matches = (n until total).shuffled(rnd).take((total * 0.35f).roundToInt()).toSet()
+    val slots = total - n
+    // Space matches apart: back-to-back matches copy from close together and can light the
+    // same tile three times in a row, which reads as the game skipping or sticking.
+    val count = minOf((total * 0.35f).roundToInt(), (slots + 1) / 2)
+    val starts = (0 until slots - count + 1).shuffled(rnd).take(count).sorted()
+    val matches = starts.mapIndexed { t, p -> n + p + t }.toSet()
     val out = mutableListOf<Int>()
     for (i in 0 until total) {
         out += if (i in matches) out[i - n]

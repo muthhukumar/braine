@@ -70,6 +70,14 @@ class RoundsTest {
     }
 
     @Test
+    fun noTileLightsThreeTimesInARow() {
+        for (seed in 0 until 300) for (n in 1..12) {
+            val block = nBackBlock(n, Random(seed))
+            assertTrue("n=$n seed=$seed block=$block", block.windowed(3).none { it.distinct().size == 1 })
+        }
+    }
+
+    @Test
     fun wordsOfTheLastRoundStayAway() {
         // Every size a round can ask for, on a list just big enough to run out often.
         val deck = WordDeck(List(60) { "w$it" }, Random(3))
